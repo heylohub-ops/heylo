@@ -1,0 +1,370 @@
+# HEYLO Architecture
+
+HEYLO is a marketplace where fans in Pakistan book personalised video messages from talent (actors, creators, singers, cricketers, comedians, sports stars, hosts). This doc is the shared map for the dev team. When a decision changes, update this file in the same PR.
+
+Schema source of truth: [`supabase/migrations/20261128000000_initial_schema.sql`](../supabase/migrations/20261128000000_initial_schema.sql).
+
+---
+
+## 1. Stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| Framework | Next.js 16 (App Router, TypeScript, `cacheComponents: true`) | Server Components and Server Actions keep secrets and pricing on the server. Cache Components give us a static shell for marketing pages, with dynamic parts streamed in. |
+| Styling | Tailwind CSS v4 | Fast to build with, and the design tokens live in CSS. |
+| Database | Supabase Postgres | Relational data (bookings, money, ledger) with RLS for row-level authorisation. |
+| Auth | Supabase Auth: email, Google, phone OTP | Phone OTP matters in Pakistan. Users map 1:1 to `profiles`. |
+| File storage | Supabase Storage | Private bucket plus signed URLs for delivered videos, public buckets for avatars and samples. |
+| Realtime | Supabase Realtime | Live booking-status updates in `/orders/[id]` and `/studio/requests`. |
+| Background jobs | Supabase Edge Functions plus scheduled triggers (pg_cron) | Expiring overdue bookings, auto-completing deliveries, sending email. |
+| Validation and forms | Zod + React Hook Form | One schema per form, used on both the client and the server action. |
+| Email | Resend (React Email templates) | Simple API with good deliverability. |
+| Payments | `PaymentProvider` interface (gateway TBD: Safepay, JazzCash or easypaisa; Stripe later) | Lets us choose or switch gateways without touching booking logic. |
+| Hosting | Vercel | Native Next.js hosting with preview deploys per PR. |
+
+---
+
+## 2. Route map
+
+```
+src/app/
+  (marketing)/                 public, mostly static shell + cached data
+    page.tsx                   /                  landing
+    browse/                    /browse            search + filters
+    c/[category]/              /c/actors ...      category listing
+    t/[slug]/                  /t/<talent-slug>   talent profile, services, samples, reviews
+    book/[slug]/               /book/<slug>       booking form + checkout (auth required at submit)
+  (auth)/
+    login/  signup/  verify/   email, Google, phone OTP
+    auth/callback/             OAuth / magic-link callback route handler
+  (account)/                   role: any signed-in user
+    orders/                    /orders            order history + statuses
+    orders/[id]/               /orders/<id>       timeline, watch/download video, review, support
+    settings/                  /settings
+  studio/                      role: talent
+    requests/                  incoming bookings (accept / decline)
+    deliveries/                upload + manage delivered videos
+    services/                  prices, delivery windows, urgent tier, availability
+    earnings/                  ledger balance + payouts
+    profile/                   bio, avatar, samples, categories
+  admin/                       role: admin
+    talents/  users/  bookings/  payments/  payouts/  support/  settings/
+  api/
+    webhooks/payments/[provider]/route.ts   gateway callbacks (POST)
+```
+
+Access control happens in layers:
+1. `src/proxy.ts` (Next 16's renamed middleware) refreshes the Supabase session and does a cheap redirect of signed-out users away from `/orders`, `/studio` and `/admin`.
+2. The layouts of `(account)`, `studio` and `admin` check the role on the server through `getCurrentUser()`. Under Cache Components this sits inside `<Suspense>` (see `node_modules/next/dist/docs/01-app/02-guides/authentication-with-cache-components.md`).
+3. RLS is the final gate. Never depend on the UI or the proxy alone.
+
+---
+
+## 3. Folder structure
+
+```
+src/
+  app/                     routes only: thin pages that compose features
+  components/
+    ui/                    primitives (button, input, dialog, badge): no data access
+    landing/               landing-page sections
+    shared/                cross-feature pieces (logo, container, talent-card)
+  features/<module>/
+    components/            module UI
+    actions/               server actions ('use server'): validate (Zod) -> authorise -> write
+    queries/               server-only reads (Supabase server client), cached where possible
+    schemas/               Zod schemas + inferred types, shared by client and server
+  lib/
+    supabase/              server.ts (cookie session), client.ts (browser), admin.ts (service role, server-only)
+    payments/              PaymentProvider interface, providers/<name>.ts, registry
+    email/                 Resend client + templates
+  config/                  site config, feature flags, constants
+  data/                    static/mock data (landing page until real data exists)
+supabase/
+  migrations/              timestamped SQL, never edit an applied migration
+  seed.sql                 local seed (categories, settings)
+docs/
+```
+
+Rules:
+- A feature may import from `lib`, `components` and `config`, and from another feature's `schemas` or `queries` only. Do not import another feature's actions or components; lift shared pieces into `components/shared`.
+- `lib/supabase/admin.ts` imports `server-only`, and only server actions, route handlers and Edge Functions use it.
+- Prices, fees and status changes are always computed on the server. The client sends IDs and form text, never amounts.
+
+---
+
+## 4. Modules (`src/features/*`)
+
+| Module | Owns |
+|---|---|
+| `auth` | Sign-in/up flows, session helpers, `getCurrentUser()`, role guards |
+| `talents` | Public profiles, browse/search, categories, samples, talent onboarding/application |
+| `services` | Talent offerings, pricing, delivery windows, availability |
+| `bookings` | Booking form, pricing calc, state transitions, order timeline |
+| `payments` | Checkout, webhook handling, refunds (uses `lib/payments`) |
+| `deliveries` | Upload, playback, download of videos |
+| `reviews` | Ratings, review moderation |
+| `payouts` | Ledger, balances, payout batches |
+| `support` | Tickets |
+| `notifications` | Email (and later SMS/WhatsApp) dispatch on booking events |
+| `admin` | Admin-only tables, filters, bulk actions (composes other modules' queries) |
+
+---
+
+## 5. Booking lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending_payment
+    pending_payment --> paid: gateway webhook OK
+    pending_payment --> cancelled
+    pending_payment --> expired: unpaid timeout
+
+    paid --> accepted: talent accepts
+    paid --> declined: talent declines
+    paid --> expired: past due_at
+    paid --> cancelled
+
+    accepted --> in_progress
+    accepted --> delivered
+    in_progress --> delivered: video uploaded
+    accepted --> expired
+    in_progress --> expired
+    accepted --> cancelled
+    in_progress --> cancelled
+
+    delivered --> completed: customer confirms / auto after N h
+    delivered --> disputed: customer reports issue
+    disputed --> completed: admin resolves for talent
+    disputed --> refunded: admin resolves for customer
+
+    declined --> refunded
+    expired --> refunded
+    cancelled --> refunded
+
+    completed --> [*]
+    refunded --> [*]
+```
+
+- The allowed transitions are stored as **data** in `booking_transitions` and enforced by the `bookings_before_update` trigger. Changing the state machine means inserting or deleting rows in a migration, with no code change.
+- The trigger sets `paid_at`, `due_at = paid_at + delivery_minutes`, `accepted_at`, `delivered_at`, `completed_at` and `closed_at`.
+- Every status change writes a `booking_events` row (audit trail).
+- `completed` posts the talent's earning to `ledger_entries`. **Commission is earned only on completed bookings.**
+- Scheduled jobs: expire bookings that are overdue (`status in (paid, accepted, in_progress) and due_at < now()`) or unpaid, refund them, and auto-complete `delivered` bookings after `platform_settings.auto_complete_hours`.
+- Urgent tier: a service row with `is_urgent = true` and `delivery_minutes` between 1 and 60. It has its own price, so no multiplier is hard-coded.
+
+---
+
+## 6. Payments
+
+### Flow
+
+```mermaid
+sequenceDiagram
+    actor C as Customer
+    participant App as Next.js (server action)
+    participant DB as Supabase
+    participant P as PaymentProvider
+    participant GW as Gateway
+    participant WH as /api/webhooks/payments/[provider]
+
+    C->>App: submit booking form (service_id, recipient, occasion, ...)
+    App->>DB: read service + platform_settings, compute amounts
+    App->>DB: insert booking (pending_payment) + payment (initiated)
+    App->>P: createCheckout(booking, amount, method)
+    P->>GW: create order
+    GW-->>P: redirect URL / ref
+    App-->>C: redirect to gateway
+    C->>GW: pay (JazzCash / easypaisa / Raast / card)
+    GW->>WH: webhook (signed)
+    WH->>P: verifyWebhook(request)
+    P-->>WH: {providerRef, status, amount}
+    WH->>DB: upsert payment by (provider, provider_ref), set booking -> paid
+    DB-->>C: Realtime update on /orders/[id]
+    GW-->>C: redirect back to /orders/[id]
+```
+
+- **The webhook is the source of truth.** The return URL only shows a "confirming payment" state.
+- Idempotency comes from `unique (provider, provider_ref)` on `payments`, combined with the state-machine trigger, which rejects a repeated `paid` transition.
+- Always check the webhook amount against `bookings.total_pkr` before marking a booking paid.
+- **Bank transfer** is a `manual` provider: the customer gets the account details and the booking `ref_code`, and an admin confirms the payment in `/admin/payments`.
+
+### Interface (`src/lib/payments/types.ts`)
+
+```ts
+export type PaymentMethod = 'jazzcash' | 'easypaisa' | 'raast' | 'bank_transfer' | 'card';
+
+export interface CreateCheckoutInput {
+  bookingId: string;
+  refCode: string;         // HL-XXXXXXXX, shown in gateway narration
+  amountPkr: number;       // integer PKR
+  method?: PaymentMethod;
+  customer: { name?: string; email?: string; phone?: string };
+  returnUrl: string;       // /orders/[id]
+}
+
+export interface CheckoutSession {
+  providerRef: string;     // stored in payments.provider_ref
+  redirectUrl?: string;    // hosted checkout
+  instructions?: string;   // e.g. manual bank transfer details
+}
+
+export interface WebhookResult {
+  providerRef: string;
+  status: 'succeeded' | 'failed' | 'pending' | 'refunded';
+  amountPkr: number;
+  raw: unknown;            // persisted to payments.raw
+}
+
+export interface RefundInput {
+  providerRef: string;
+  amountPkr: number;       // full or partial
+  reason?: string;
+}
+
+export interface RefundResult {
+  providerRef: string;     // refund ref -> new payments row (kind = 'refund')
+  status: 'succeeded' | 'pending' | 'failed';
+}
+
+export interface PaymentProvider {
+  readonly id: string;     // 'safepay' | 'jazzcash' | 'easypaisa' | 'manual' | 'stripe'
+  readonly methods: PaymentMethod[];
+  createCheckout(input: CreateCheckoutInput): Promise<CheckoutSession>;
+  /** Must verify the signature and throw on an invalid one. */
+  verifyWebhook(req: Request): Promise<WebhookResult>;
+  refund(input: RefundInput): Promise<RefundResult>;
+}
+```
+
+`src/lib/payments/index.ts` exports `getProvider(id)` from a registry keyed by `id`, and the active provider is chosen through env/config. Adding a gateway takes one new file in `providers/` plus a registry entry.
+
+### Refunds
+
+A refund is an admin action, or happens automatically from `declined`, `expired` or `cancelled`. It calls `provider.refund()`, inserts a `payments` row with `kind = 'refund'`, then moves the booking to `refunded`. Refund policy is still open (see the questions section).
+
+---
+
+## 7. Video upload and delivery
+
+```mermaid
+sequenceDiagram
+    actor T as Talent
+    participant App as Server action
+    participant S as Storage (deliveries, private)
+    actor C as Customer
+
+    T->>App: request upload for booking X
+    App->>App: assert talent owns X and status in (accepted, in_progress)
+    App->>S: createSignedUploadUrl(deliveries/X/<uuid>.mp4)
+    App-->>T: signed URL + token
+    T->>S: upload directly (no Vercel body limit)
+    T->>App: confirm upload
+    App->>App: insert deliveries row (is_current), booking -> delivered
+    App-->>C: email + Realtime "your video is ready"
+    C->>App: open /orders/X
+    App->>S: createSignedUrl(path, ~1h)
+    App-->>C: <video src=signed URL> + download
+```
+
+- Videos never pass through Next.js. The browser uploads straight to Storage using the signed URL; use TUS resumable upload for large files.
+- The `deliveries` bucket has **no client storage policies**. Only the service role reads or writes it, and every access goes through a server check plus a short-lived signed URL.
+- A re-delivery inserts a new `deliveries` row and flips `is_current`, so history is kept.
+- `samples` and `avatars` are public buckets, and uploads are scoped to `<talent_id>/` and `<user_id>/` respectively.
+- Later: transcoding or thumbnails through an Edge Function or a third-party service (Mux/Cloudflare Stream) if raw MP4 playback turns out to be too heavy.
+
+---
+
+## 8. Roles and RLS
+
+Roles are stored in `profiles.role`: `customer` (the default), `talent`, `admin`.
+
+- **Talent onboarding:** a user inserts a `talents` row (`draft` → `pending_review`). An admin approves it (`approved`), sets `is_verified`, and sets `profiles.role = 'talent'`.
+- RLS is **enabled on every table**. A table with no policy is closed to `anon` and `authenticated`.
+- Helper functions (`security definer`, `search_path = ''`):
+  - `is_admin()` reads `profiles` while bypassing RLS. This avoids recursive policies on `profiles`.
+  - `current_talent_id()` returns the caller's talent row id.
+  - `is_privileged()` (security invoker on purpose) returns true for the service role or an admin. Guard triggers use it.
+- Write model:
+
+| Kind | Tables | Who writes |
+|---|---|---|
+| Self-service | profiles, talents, services, talent_categories, reviews, favorites, support_tickets | Owner via RLS. Guard triggers block privileged columns (role, talent status/verification/featured, ratings, review moderation). |
+| Money and state | bookings, booking_events, payments, deliveries, ledger_entries, payouts, platform_settings | **Server only** (service-role client after an explicit auth check in the action) or an admin. Users get `select` only. |
+| Reference | categories, occasions, booking_transitions | Public read, admin write. |
+
+- Read policies in summary: the public sees approved talents, their active services and categories, and published reviews. Customers see their own bookings, payments and deliveries. Talent sees bookings, ledger and payouts for their own talent row. Admins see everything.
+- Every server action using `admin.ts` must re-check ownership and role itself, because the service role bypasses RLS.
+
+---
+
+## 9. Commission and payouts
+
+- `platform_settings` is a singleton row holding `platform_fee_pct` (default 20), `currency` (PKR), `auto_complete_hours` and `dispute_window_hours`.
+- `talents.platform_fee_pct_override` allows per-talent deals.
+- At booking creation the server **snapshots** the fee: `bookings.platform_fee_pct`, `platform_fee_pkr = round(subtotal * pct / 100)`, and `talent_earnings_pkr = subtotal - platform_fee` (a generated column). Later changes to the settings don't affect existing bookings.
+- `customer_fee_pkr` (0 at launch) is available if we ever pass gateway fees on to the customer. `total_pkr = subtotal + customer_fee`.
+- **Ledger** (`ledger_entries`, append-only, signed integer PKR):
+  - `earning` (+) is posted automatically when a booking becomes `completed`;
+  - `reversal` (−) covers a refund after completion (manual or admin);
+  - `payout` (−) is recorded when an admin pays the talent;
+  - `adjustment` (±) is for manual corrections.
+  - Balance is `sum(amount_pkr)` per talent.
+- **Payouts** are manual at launch: an admin creates a `payouts` row, pays through bank or wallet, records the `reference`, and inserts the matching `payout` ledger entry in the same transaction.
+
+---
+
+## 10. Notifications
+
+The `features/notifications` module exposes `notify(event, booking)`. It is called from server actions and webhooks after a state change; a later option is a database webhook on `booking_events` into an Edge Function.
+
+| Event | Customer | Talent | Admin |
+|---|---|---|---|
+| paid | receipt | new request | |
+| accepted / declined | email | | |
+| delivered | "video ready" + link | | |
+| due soon (−24h / −1h for urgent) | | reminder | |
+| expired / refunded | email | email | alert |
+| disputed / ticket opened | ack | | alert |
+| payout paid | | email | |
+
+- Email goes through Resend with React Email templates in `src/lib/email/templates`.
+- In-app updates use Supabase Realtime on `bookings` (filtered by RLS).
+- Later: SMS or WhatsApp (Pakistani users often prefer WhatsApp), using the same `notify` entry point with a channel adapter.
+
+---
+
+## 11. Extension points
+
+- **Voice messages:** `service_kind = 'voice'` already exists. The `deliveries` bucket accepts audio MIME types. The flow is the same as video, with a different player.
+- **Live video calls:** `service_kind = 'live'`. Add a `live_sessions` table (booking_id, scheduled_at, duration, room provider/id, join tokens) and `talent_availability_slots`. The booking flow gains a slot-picker step and the state machine gains `scheduled` and `live` states (new `booking_transitions` rows). The video provider sits behind an interface such as `PaymentProvider` (Daily, LiveKit, Agora).
+- **International payments:** a Stripe provider. This needs a charge currency on `payments` (amount in minor units plus currency), while booking prices stay in PKR.
+- **New occasions or categories** are rows, not code.
+- **Promo codes:** add a `discount_pkr` column to bookings plus a `promo_codes` table, and extend the total check.
+
+---
+
+## 12. Build order and milestones
+
+1. **Landing page** with mock data (`src/data`), in progress.
+2. **Auth and profiles:** Supabase project, migrations, email/Google/phone OTP, `proxy.ts`, `getCurrentUser()`, settings page.
+3. **Talent pages and browse:** `/browse`, `/c/[category]`, `/t/[slug]` from real data, plus talent onboarding and the admin approval step.
+4. **Booking and payments:** booking form, pricing, `PaymentProvider` with the `manual` provider first and then the chosen gateway, webhook, `/orders`.
+5. **Studio:** requests, accept/decline, upload and delivery, services editor, availability.
+6. **Admin:** talents, users, bookings, payments, refunds, support, settings.
+7. **Payouts:** ledger views, payout batches, talent earnings page.
+
+Scheduled jobs (expiry, auto-complete) and notifications ship alongside milestones 4 and 5.
+
+---
+
+## Open questions (product)
+
+- Refund policy: full or partial, how long the window is after delivery, who pays gateway fees on a refund.
+- The commission % (20% is a placeholder), and whether it is the same for urgent and standard bookings.
+- Urgent pricing: does talent set it freely (current model), or is it a platform multiplier or minimum?
+- How long talent has to accept a paid booking before it expires, separate from the delivery due time.
+- The auto-complete window after delivery, and whether customers can request one re-do.
+- Payout schedule, minimum payout, and whether withholding tax or invoices are needed.
+- Whether bank transfer at launch needs a proof-of-payment upload (which would mean a private `payment-proofs` bucket).
+- Video length and size limits (currently 500 MB per file).

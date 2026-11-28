@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+/* HEYLO design tokens — black + purple. Dark-first brand; no light theme for now. */
+:root {
+  --bg: #08070c;
+  --surface: #110f18;
+  --surface-2: #17141f;
+  --border: #251f33;
+  --fg: #f4f2f8;
+  --muted: #9a93ab;
+  --brand: #8b5cf6;
+  --brand-strong: #7c3aed;
+  --brand-soft: #c4b5fd;
+  --accent: #a855f7;
+  --gold: #f5b544;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-accent: var(--accent);
+  --color-gold: var(--gold);
+  --font-sans: var(--font-jakarta);
+  --font-display: var(--font-jakarta);
+}
+
+html {
+  color-scheme: dark;
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+/* Gradient text for the purple highlight in headings */
+.text-gradient {
+  background: linear-gradient(90deg, #a78bfa 0%, #c084fc 60%, #e879f9 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Hide scrollbars on horizontal carousels */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

@@ -1,0 +1,13 @@
+export const siteConfig = {
+  name: "HEYLO",
+  tagline: "Make it personal.",
+  description:
+    "Personalised video messages from the stars you love. Birthdays, celebrations, pep talks and more.",
+  currency: "PKR",
+  nav: [
+    { label: "Explore stars", href: "#spotlight" },
+    { label: "How it works", href: "#how-it-works" },
+    { label: "For business", href: "#" },
+  ],
+  paymentMethods: ["JazzCash", "easypaisa", "Raast", "Bank transfer"],
+} as const;
