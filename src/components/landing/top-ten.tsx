@@ -46,7 +46,7 @@ export function TopTen() {
 
         <ol
           ref={trackRef}
-          aria-label="Top 10 stars"
+          aria-label="Spotlight stars"
           className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:scroll-px-0 lg:px-0"
         >
           {topTen.slice(0, 10).map((talent, i) => (
