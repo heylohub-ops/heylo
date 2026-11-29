@@ -45,7 +45,7 @@ export interface Occasion {
   slug: string;
   title: string;
   blurb: string;
-  tone: "blue" | "rose" | "amber" | "emerald" | "sky" | "cyan";
+  tone: "violet" | "rose" | "amber" | "emerald" | "sky" | "fuchsia";
 }
 
 export const categories: Category[] = [
@@ -84,17 +84,17 @@ export const reviews: Review[] = [
 ];
 
 export const occasions: Occasion[] = [
-  { slug: "birthday", title: "Birthday wishes", blurb: "The gift they never saw coming.", tone: "blue" },
+  { slug: "birthday", title: "Birthday wishes", blurb: "The gift they never saw coming.", tone: "violet" },
   { slug: "love", title: "Love & celebrations", blurb: "Big love. Beautiful memories.", tone: "rose" },
   { slug: "motivation", title: "A little motivation", blurb: "A familiar voice. A fresh start.", tone: "amber" },
   { slug: "just-because", title: "Just because", blurb: "You don't need a reason.", tone: "emerald" },
   { slug: "eid", title: "Eid & festivals", blurb: "Mubarak, from someone they adore.", tone: "sky" },
-  { slug: "roast", title: "Roasts & jokes", blurb: "Laughs they'll replay forever.", tone: "cyan" },
+  { slug: "roast", title: "Roasts & jokes", blurb: "Laughs they'll replay forever.", tone: "fuchsia" },
 ];
 
 export const howItWorks = [
   { step: "01", title: "Find their favorite", body: "Browse stars across acting, music, cricket, comedy and more." },
   { step: "02", title: "Make it personal", body: "Share the occasion, their name and the little details that matter." },
-  { step: "03", title: "Book securely", body: "Pay securely with Visa, Mastercard or bank transfer." },
+  { step: "03", title: "Book securely", body: "Pay with JazzCash, easypaisa, Raast or bank transfer." },
   { step: "04", title: "Let the magic happen", body: "Receive a video made just for them. Keep it forever." },
 ] as const;

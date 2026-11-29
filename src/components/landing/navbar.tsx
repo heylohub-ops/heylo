@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { ArrowUpRight, Heart, Menu, Search, X } from "lucide-react";
 import { Container } from "@/components/shared/container";
 import { Logo } from "@/components/shared/logo";
@@ -17,29 +16,10 @@ const focusRing =
 export function Navbar() {
   const [open, setOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [pastHeroSearch, setPastHeroSearch] = useState(false);
-  const pathname = usePathname();
-  const showSearch = pathname === "/" && pastHeroSearch;
   const menuId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const searchToggleRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const heroSearch = document.getElementById("hero-search");
-    if (!heroSearch) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        const past = !entry.isIntersecting && entry.boundingClientRect.bottom <= 0;
-        setPastHeroSearch(past);
-        if (!past) setSearchOpen(false);
-      },
-      { threshold: 0 },
-    );
-    observer.observe(heroSearch);
-    return () => observer.disconnect();
-  }, [pathname]);
 
   useEffect(() => {
     if (!open) return;
@@ -74,7 +54,7 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-bg">
       <Container className="flex h-16 items-center justify-between gap-2 sm:gap-4">
-        {showSearch && searchOpen ? (
+        {searchOpen ? (
           <>
             <SearchForm
               id="navbar-search-inline"
@@ -99,15 +79,13 @@ export function Navbar() {
           <>
             <Logo className={cn("shrink-0", focusRing)} />
 
-            {showSearch && (
-              <SearchForm
-                id="navbar-search"
-                compact
-                placeholder="Search for a star"
-                buttonLabel="Submit search"
-                className="hidden w-full max-w-56 lg:flex xl:max-w-xs"
-              />
-            )}
+            <SearchForm
+              id="navbar-search"
+              compact
+              placeholder="Search for a star"
+              buttonLabel="Submit search"
+              className="hidden w-full max-w-56 lg:flex xl:max-w-xs"
+            />
 
             <nav aria-label="Main" className="hidden lg:block">
               <ul className="flex items-center gap-5 text-sm text-muted xl:gap-8">
@@ -126,25 +104,23 @@ export function Navbar() {
             </nav>
 
             <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-              {showSearch && (
-                <button
-                  ref={searchToggleRef}
-                  type="button"
-                  onClick={() => {
-                    setOpen(false);
-                    setSearchOpen(true);
-                  }}
-                  aria-label="Open search"
-                  className={cn(
-                    "grid size-9 place-items-center rounded-md text-fg/70 transition hover:bg-surface-2 hover:text-brand lg:hidden",
-                    focusRing,
-                  )}
-                >
-                  <Search className="size-[18px]" aria-hidden />
-                </button>
-              )}
+              <button
+                ref={searchToggleRef}
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  setSearchOpen(true);
+                }}
+                aria-label="Open search"
+                className={cn(
+                  "grid size-9 place-items-center rounded-md text-fg/70 transition hover:bg-surface-2 hover:text-brand lg:hidden",
+                  focusRing,
+                )}
+              >
+                <Search className="size-[18px]" aria-hidden />
+              </button>
 
-              <ThemeToggle />
+              <ThemeToggle className="size-9" />
               <Link
                 href="/saved"
                 aria-label="Saved stars"

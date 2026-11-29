@@ -24,7 +24,7 @@ export function TalentCta() {
           </div>
           <Link
             href="/join"
-            className="inline-flex shrink-0 items-center gap-2 self-start rounded-md bg-brand px-5 py-3 text-sm font-bold text-white transition hover:bg-brand-strong dark:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg md:self-auto"
+            className="inline-flex shrink-0 items-center gap-2 self-start rounded-md bg-brand px-5 py-3 text-sm font-bold text-white transition hover:bg-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg dark:text-slate-950 md:self-auto"
           >
             Become a HEYLO star
             <ArrowUpRight className="size-4" aria-hidden />

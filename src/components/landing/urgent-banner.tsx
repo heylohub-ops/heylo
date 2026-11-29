@@ -12,13 +12,13 @@ export function UrgentBanner() {
             <div className="flex items-start gap-4">
               <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" aria-hidden />
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/70 dark:text-slate-900/70">
+                <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/70 dark:text-slate-800/70">
                   Heylo instant
                 </p>
                 <h2 id="urgent-title" className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">
                   Need it today?
                 </h2>
-                <p className="mt-1 max-w-xl text-sm text-white/80 dark:text-slate-900/80">
+                <p className="mt-1 max-w-xl text-sm text-white/80 dark:text-slate-800/80">
                   Some stars deliver in 1–60 minutes. Perfect for last-minute surprises.
                 </p>
               </div>

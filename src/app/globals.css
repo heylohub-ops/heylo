@@ -2,35 +2,35 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* HEYLO marketplace layout with the Premium gifting luxe palette. */
+/* HEYLO original layout with the cobalt/amber palette and a persisted dark mode. */
 :root {
   color-scheme: light;
-  --bg: #f5f0e7;
-  --surface: #fffdf8;
-  --surface-2: #ece5d9;
-  --border: #d8cdbb;
-  --fg: #18201d;
-  --muted: #6f6b62;
-  --brand: #1f5d4f;
-  --brand-strong: #16463b;
-  --brand-soft: #e4eee9;
-  --accent: #b8893f;
-  --gold: #b8893f;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --border: #e5e7eb;
+  --fg: #111827;
+  --muted: #6b7280;
+  --brand: #2563eb;
+  --brand-strong: #1d4ed8;
+  --brand-soft: #dbeafe;
+  --accent: #f59e0b;
+  --gold: #f59e0b;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0d1412;
-  --surface: #131d19;
-  --surface-2: #18231e;
-  --border: #2a3a32;
-  --fg: #f3efe6;
-  --muted: #a6a89f;
-  --brand: #5cc9a5;
-  --brand-strong: #7bd7b6;
-  --brand-soft: #18342a;
-  --accent: #d9ad63;
-  --gold: #d9ad63;
+  --bg: #0b1220;
+  --surface: #111c2d;
+  --surface-2: #0f1828;
+  --border: #24344b;
+  --fg: #f8fafc;
+  --muted: #94a3b8;
+  --brand: #60a5fa;
+  --brand-strong: #3b82f6;
+  --brand-soft: #1e3a5f;
+  --accent: #fbbf24;
+  --gold: #fbbf24;
 }
 
 @theme inline {
@@ -64,6 +64,15 @@ body {
   color: var(--fg);
 }
 
+/* Blue highlight used in the original headings. */
+.text-gradient {
+  background: linear-gradient(90deg, #1d4ed8 0%, #3b82f6 50%, #38bdf8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Hide scrollbars on horizontal carousels */
 .no-scrollbar {
   scrollbar-width: none;
 }

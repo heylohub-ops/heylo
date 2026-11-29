@@ -1,19 +1,19 @@
 import { Hero } from "@/components/landing/hero";
 import { CategoryBar } from "@/components/landing/category-bar";
-import { SpotlightStars } from "@/components/landing/spotlight-stars";
+import { TopTen } from "@/components/landing/top-ten";
 import { UrgentBanner } from "@/components/landing/urgent-banner";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { Reviews } from "@/components/landing/reviews";
 import { Occasions } from "@/components/landing/occasions";
 import { TalentCta } from "@/components/landing/talent-cta";
 
-// Landing sections are composed here so the order is easy to scan.
+// Section order follows the notebook wireframe (Material/1.jpeg).
 export default function HomePage() {
   return (
     <>
       <Hero />
       <CategoryBar />
-      <SpotlightStars />
+      <TopTen />
       <Occasions />
       <UrgentBanner />
       <HowItWorks />
