@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Container } from "@/components/shared/container";
 import { Logo } from "@/components/shared/logo";
 
-// lucide-react v1 ships no brand icons, so these are minimal inline marks in the same stroke style.
 type IconProps = { className?: string };
 
 const strokeProps = {
@@ -34,10 +33,19 @@ function YoutubeIcon({ className }: IconProps) {
   );
 }
 
-function FacebookIcon({ className }: IconProps) {
+function TiktokIcon({ className }: IconProps) {
   return (
     <svg {...strokeProps} className={className}>
-      <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+      <path d="M14 3v11a4 4 0 1 1-4-4c.4 0 .8 0 1.2.2" />
+      <path d="M14 3c.6 3.2 3 5.2 6 5.2" />
+    </svg>
+  );
+}
+
+function XIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
     </svg>
   );
 }
@@ -73,35 +81,32 @@ const columns = [
 const socials = [
   { label: "HEYLO on Instagram", href: "https://instagram.com", Icon: InstagramIcon },
   { label: "HEYLO on YouTube", href: "https://youtube.com", Icon: YoutubeIcon },
-  { label: "HEYLO on Facebook", href: "https://facebook.com", Icon: FacebookIcon },
+  { label: "HEYLO on TikTok", href: "https://tiktok.com", Icon: TiktokIcon },
+  { label: "HEYLO on X", href: "https://x.com", Icon: XIcon },
 ];
 
 const focusRing =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft focus-visible:ring-offset-2 focus-visible:ring-offset-bg";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg";
 
 export function Footer() {
   return (
-    <footer className="border-t border-border bg-bg">
+    <footer className="border-t border-border bg-surface-2/60">
       <Container className="py-12 sm:py-16">
         <div className="grid gap-10 md:grid-cols-[1.4fr_repeat(3,1fr)]">
           <div>
             <Logo />
-            <p className="mt-3 max-w-xs text-sm text-muted">
-              Your favorite stars. Your personal moments.
-            </p>
+            <p className="mt-3 max-w-xs text-sm text-muted">Your favorite stars. Your personal moments.</p>
           </div>
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:contents">
             {columns.map((col) => (
               <nav key={col.title} aria-label={col.title}>
-                <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-fg">
-                  {col.title}
-                </h2>
+                <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-fg">{col.title}</h2>
                 <ul className="mt-4 space-y-3">
                   {col.links.map((l) => (
                     <li key={l.label}>
                       <Link
                         href={l.href}
-                        className={`rounded-sm text-sm text-muted transition hover:text-fg ${focusRing}`}
+                        className={`rounded-md text-sm text-muted transition hover:text-brand ${focusRing}`}
                       >
                         {l.label}
                       </Link>
@@ -123,7 +128,7 @@ export function Footer() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={label}
-                  className={`grid size-9 place-items-center rounded-full border border-border text-muted transition hover:border-brand/50 hover:text-fg ${focusRing}`}
+                  className={`grid size-9 place-items-center rounded-md border border-border bg-surface text-muted transition hover:border-brand hover:text-brand ${focusRing}`}
                 >
                   <Icon className="size-4" />
                 </a>

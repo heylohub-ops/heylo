@@ -1,18 +1,36 @@
 @import "tailwindcss";
 
-/* HEYLO design tokens — black + purple. Dark-first brand; no light theme for now. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* HEYLO marketplace layout with the Premium gifting luxe palette. */
 :root {
-  --bg: #08070c;
-  --surface: #110f18;
-  --surface-2: #17141f;
-  --border: #251f33;
-  --fg: #f4f2f8;
-  --muted: #9a93ab;
-  --brand: #8b5cf6;
-  --brand-strong: #7c3aed;
-  --brand-soft: #c4b5fd;
-  --accent: #a855f7;
-  --gold: #f5b544;
+  color-scheme: light;
+  --bg: #f5f0e7;
+  --surface: #fffdf8;
+  --surface-2: #ece5d9;
+  --border: #d8cdbb;
+  --fg: #18201d;
+  --muted: #6f6b62;
+  --brand: #1f5d4f;
+  --brand-strong: #16463b;
+  --brand-soft: #e4eee9;
+  --accent: #b8893f;
+  --gold: #b8893f;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0d1412;
+  --surface: #131d19;
+  --surface-2: #18231e;
+  --border: #2a3a32;
+  --fg: #f3efe6;
+  --muted: #a6a89f;
+  --brand: #5cc9a5;
+  --brand-strong: #7bd7b6;
+  --brand-soft: #18342a;
+  --accent: #d9ad63;
+  --gold: #d9ad63;
 }
 
 @theme inline {
@@ -27,13 +45,13 @@
   --color-brand-soft: var(--brand-soft);
   --color-accent: var(--accent);
   --color-gold: var(--gold);
-  --font-sans: var(--font-jakarta);
-  --font-display: var(--font-jakarta);
+  --font-sans: "Segoe UI", Arial, Helvetica, sans-serif;
+  --font-display: "Segoe UI", Arial, Helvetica, sans-serif;
 }
 
 html {
-  color-scheme: dark;
   scroll-behavior: smooth;
+  scroll-padding-top: 6.5rem;
 }
 
 body {
@@ -41,15 +59,11 @@ body {
   color: var(--fg);
 }
 
-/* Gradient text for the purple highlight in headings */
-.text-gradient {
-  background: linear-gradient(90deg, #a78bfa 0%, #c084fc 60%, #e879f9 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+::selection {
+  background: var(--brand-soft);
+  color: var(--fg);
 }
 
-/* Hide scrollbars on horizontal carousels */
 .no-scrollbar {
   scrollbar-width: none;
 }
