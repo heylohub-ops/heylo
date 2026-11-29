@@ -18,8 +18,7 @@ export function Hero() {
             <span className="text-brand">Your personal moments.</span>
           </h1>
           <p className="mt-6 max-w-lg text-base leading-relaxed text-muted">
-            A real video from someone they admire, made just for them. Birthdays, celebrations, pep talks —
-            the kind of message they keep forever.
+            Bringing you closer to the people you admire. Personalised experiences, Unforgettable connections. This is HEYLO!
           </p>
           <SearchForm id="hero-search" className="mt-8 max-w-lg" />
           <p className="mt-3 text-xs text-muted">A personal connection. An unforgettable gift.</p>
