@@ -19,10 +19,9 @@ function Stars({ rating }: { rating: number }) {
 
 export function Reviews() {
   return (
-    <section aria-labelledby="reviews-title" className="py-16 sm:py-24">
+    <section aria-labelledby="reviews-title" className="py-10 sm:py-14">
       <Container>
         <SectionHeading
-          eyebrow="Recent reviews"
           title={<span id="reviews-title">Real reactions. Real moments.</span>}
           action={
             <div className="inline-flex items-center gap-3 self-start rounded-full border border-border bg-surface px-4 py-2 sm:self-auto">

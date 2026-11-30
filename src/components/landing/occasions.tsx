@@ -54,10 +54,9 @@ const tones: Record<Occasion["tone"], { card: string; icon: string }> = {
 
 export function Occasions() {
   return (
-    <section aria-labelledby="occasions-title" className="py-16 sm:py-24">
+    <section aria-labelledby="occasions-title" className="py-10 sm:py-14">
       <Container>
         <SectionHeading
-          eyebrow="A star for every story"
           title={<span id="occasions-title">Make their moment a little bigger.</span>}
           action={<p className="text-sm text-muted">Whatever the occasion, make it personal.</p>}
         />

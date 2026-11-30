@@ -25,10 +25,13 @@ export function TopTen() {
   };
 
   return (
-    <section id="spotlight" aria-labelledby="spotlight-title" className="scroll-mt-20 py-14 sm:py-20">
+    <section
+      id="spotlight"
+      aria-labelledby="spotlight-title"
+      className="scroll-mt-20 border-y border-border/60 bg-surface-2/25 py-9 sm:py-12"
+    >
       <Container>
         <SectionHeading
-          eyebrow="The spotlight"
           title={<span id="spotlight-title">Spotlight Stars</span>}
           subtitle="Big personalities. Personal connections. Find your perfect star."
           action={
@@ -56,7 +59,7 @@ export function TopTen() {
           ))}
         </ol>
 
-        <div className="mt-4 flex items-center justify-between gap-4">
+        <div className="mt-3 flex items-center justify-between gap-4">
           <p className="text-xs text-muted/80">Original demo profiles. Real magic starts with our first creators.</p>
           <div className="hidden shrink-0 gap-2 sm:flex">
             <button

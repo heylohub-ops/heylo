@@ -5,17 +5,14 @@ import { Reveal } from "./reveal";
 
 export function UrgentBanner() {
   return (
-    <section aria-labelledby="urgent-title" className="py-10 sm:py-14">
+    <section aria-labelledby="urgent-title" className="py-7 sm:py-9">
       <Container>
         <Reveal>
           <div className="flex flex-col gap-5 rounded-lg border border-brand/20 bg-brand px-6 py-6 text-white shadow-sm dark:text-slate-950 sm:flex-row sm:items-center sm:justify-between sm:px-8">
             <div className="flex items-start gap-4">
               <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" aria-hidden />
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/70 dark:text-slate-800/70">
-                  Heylo instant
-                </p>
-                <h2 id="urgent-title" className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">
+                <h2 id="urgent-title" className="text-xl font-bold tracking-tight sm:text-2xl">
                   Need it today?
                 </h2>
                 <p className="mt-1 max-w-xl text-sm text-white/80 dark:text-slate-800/80">
