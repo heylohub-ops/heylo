@@ -9,17 +9,13 @@ const icons: LucideIcon[] = [Search, Gift, ShieldCheck, Play];
 
 export function HowItWorks() {
   return (
-    <section id="how-it-works" className="relative scroll-mt-20 py-16 sm:py-24">
+    <section id="how-it-works" className="relative scroll-mt-20 py-10 sm:py-14">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-1/3 mx-auto h-64 max-w-3xl rounded-full bg-brand/10 blur-3xl"
       />
       <Container className="relative">
-        <SectionHeading
-          align="center"
-          eyebrow="Simple request. Extraordinary reaction."
-          title="How HEYLO works"
-        />
+        <SectionHeading align="center" title="How HEYLO works" />
 
         <ol className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
           {howItWorks.map((item, i) => {
@@ -46,7 +42,7 @@ export function HowItWorks() {
           })}
         </ol>
 
-        <div className="mt-12 flex justify-center">
+        <div className="mt-8 flex justify-center">
           <Link
             href="/how-it-works"
             className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-5 py-2.5 text-sm font-medium text-fg transition hover:border-brand/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft focus-visible:ring-offset-2 focus-visible:ring-offset-bg"

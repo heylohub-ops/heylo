@@ -7,7 +7,6 @@ import { motion, useReducedMotion, useSpring } from "motion/react";
 import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Talent } from "@/data/mock";
 import { cn, formatPKR } from "@/lib/utils";
-import { StageRing } from "./stage-ring";
 
 const AUTO_ROTATE_MS = 3500;
 const SWIPE_THRESHOLD = 40;
@@ -159,51 +158,47 @@ export function RingCarousel({ talents }: { talents: Talent[] }) {
         </motion.div>
       </div>
 
-      {/* Glowing stage with perspective grid; the control pill sits inside the ellipse. */}
-      <div className="relative -mt-10 h-36 sm:-mt-14 sm:h-44">
-        <StageRing className="pointer-events-none absolute inset-x-0 top-0 h-full w-full" />
-        <div className="absolute inset-x-0 top-[39%] z-20 -translate-y-1/2 flex justify-center px-2">
-          <div className="flex w-full max-w-[320px] items-center gap-1 p-1.5">
-            <button
-              type="button"
-              onClick={prev}
-              aria-label="Previous star"
-              className={cn(
-                "grid size-9 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-surface-2 hover:text-fg",
-                focusRing,
-              )}
-            >
-              <ChevronLeft className="size-4" aria-hidden />
-            </button>
-            <div className="min-w-0 flex-1 text-center" aria-live="polite" aria-atomic="true">
-              <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-brand/80">Demo creator</p>
-              <p className="truncate text-sm font-semibold text-fg">{current.name}</p>
-              <p className="truncate text-[10px] text-muted">
-                {current.categoryLabel} · {formatPKR(current.price)}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={next}
-              aria-label="Next star"
-              className={cn(
-                "grid size-9 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-surface-2 hover:text-fg",
-                focusRing,
-              )}
-            >
-              <ChevronRight className="size-4" aria-hidden />
-            </button>
-            <Link
-              href={`/t/${current.slug}`}
-              aria-label={`View ${current.name}'s profile`}
-              className={cn(
-                "grid size-9 shrink-0 place-items-center rounded-xl bg-brand text-white shadow-[0_0_20px_-4px_rgba(37,99,235,0.8)] transition hover:bg-brand-strong dark:text-slate-950",
-                focusRing,
-              )}
-            >
-              <ArrowUpRight className="size-4" aria-hidden />
-            </Link>
+      {/* Carousel controls */}
+      <div className="relative z-20 -mt-2 flex justify-center px-2 sm:-mt-3">
+        <div className="flex w-full max-w-[320px] items-center gap-1 p-1.5">
+          <button
+            type="button"
+            onClick={prev}
+            aria-label="Previous star"
+            className={cn(
+              "grid size-9 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-surface-2 hover:text-fg",
+              focusRing,
+            )}
+          >
+            <ChevronLeft className="size-4" aria-hidden />
+          </button>
+          <div className="min-w-0 flex-1 text-center" aria-live="polite" aria-atomic="true">
+            <p className="truncate text-sm font-semibold text-fg">{current.name}</p>
+            <p className="truncate text-[10px] text-muted">
+              {current.categoryLabel} · {formatPKR(current.price)}
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={next}
+            aria-label="Next star"
+            className={cn(
+              "grid size-9 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-surface-2 hover:text-fg",
+              focusRing,
+            )}
+          >
+            <ChevronRight className="size-4" aria-hidden />
+          </button>
+          <Link
+            href={`/t/${current.slug}`}
+            aria-label={`View ${current.name}'s profile`}
+            className={cn(
+              "grid size-9 shrink-0 place-items-center rounded-xl bg-brand text-white shadow-[0_0_20px_-4px_rgba(37,99,235,0.8)] transition hover:bg-brand-strong dark:text-slate-950",
+              focusRing,
+            )}
+          >
+            <ArrowUpRight className="size-4" aria-hidden />
+          </Link>
         </div>
       </div>
     </div>

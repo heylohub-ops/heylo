@@ -1,25 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
 import { Moon, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** Switches the data-theme attribute and remembers the choice locally. */
 export function ThemeToggle({ className }: { className?: string }) {
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = (event: MediaQueryListEvent) => {
-      try {
-        if (localStorage.getItem("heylo-theme")) return;
-      } catch {
-        // Ignore unavailable storage and follow the system preference.
-      }
-      document.documentElement.dataset.theme = event.matches ? "dark" : "light";
-    };
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, []);
-
   const toggle = () => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next;

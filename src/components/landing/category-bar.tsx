@@ -23,14 +23,13 @@ const thumbClass =
 
 export function CategoryBar() {
   return (
-    <section aria-labelledby="category-title" className="py-12 sm:py-16">
+    <section aria-labelledby="category-title" className="py-8 sm:py-10">
       <Container>
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand">Browse</p>
-        <h2 id="category-title" className="mt-2 text-2xl font-extrabold tracking-tight text-fg sm:text-3xl">
-          Explore stars by category
+        <h2 id="category-title" className="text-2xl font-extrabold tracking-tight text-fg sm:text-3xl">
+          Find your kind of star
         </h2>
 
-        <ul className="no-scrollbar -mx-4 mt-8 flex gap-5 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <ul className="no-scrollbar -mx-4 mt-5 flex gap-5 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
           {categories.map(({ label, href, image: src }, i) => (
             <li key={label} className="shrink-0">
               <Link href={href} className={linkClass}>

@@ -12,17 +12,12 @@ export function Hero() {
         <div className="absolute -left-40 top-20 h-[420px] w-[520px] rounded-full bg-[radial-gradient(closest-side,rgba(59,130,246,0.10),transparent)] blur-2xl" />
       </div>
 
-      <Container className="grid items-center gap-10 pb-8 pt-10 sm:pt-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-8 lg:pb-10 lg:pt-20">
+      <Container className="grid items-center gap-8 pb-4 pt-8 sm:pt-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-8 lg:pb-6 lg:pt-14">
         {/* Copy */}
         <div className="min-w-0">
-          <p className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-2/60 px-3 py-1 text-xs text-fg/80">
-            <span className="size-1.5 rounded-full bg-brand shadow-[0_0_8px_2px_rgba(37,99,235,0.55)]" aria-hidden />
-            Heylo! Make It Personal.
-          </p>
-
           <h1
             id="hero-title"
-            className="mt-5 text-[1.75rem] font-extrabold leading-[1.08] tracking-tight text-fg min-[400px]:text-[2rem] sm:text-5xl lg:text-[2.5rem] xl:text-[3.25rem]"
+            className="text-[1.75rem] font-extrabold leading-[1.08] tracking-tight text-fg min-[400px]:text-[2rem] sm:text-5xl lg:text-[2.5rem] xl:text-[3.25rem]"
           >
             <span className="block">Your favorite stars.</span>
             <span className="block">
@@ -30,7 +25,7 @@ export function Hero() {
             </span>
           </h1>
 
-          <p className="mt-5 max-w-md text-sm leading-relaxed text-muted sm:text-base">
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-muted sm:text-base">
             Bringing you closer to the people you admire. Personalized experiences, Unforgettable connections.
             This is HEYLO!
           </p>
@@ -39,7 +34,7 @@ export function Hero() {
             action="/browse"
             method="get"
             role="search"
-            className="mt-7 flex max-w-md items-center gap-2 rounded-2xl border border-border bg-surface/80 p-1.5 pl-3.5 shadow-[0_10px_40px_-15px_rgba(37,99,235,0.35)] backdrop-blur transition focus-within:border-brand/60"
+            className="mt-6 flex max-w-md items-center gap-2 rounded-2xl border border-border bg-surface/80 p-1.5 pl-3.5 shadow-[0_10px_40px_-15px_rgba(37,99,235,0.35)] backdrop-blur transition focus-within:border-brand/60"
           >
             <Search className="size-4 shrink-0 text-muted" aria-hidden />
             <label htmlFor="hero-search" className="sr-only">
