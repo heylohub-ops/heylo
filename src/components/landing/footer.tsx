@@ -91,7 +91,7 @@ const focusRing =
 export function Footer() {
   return (
     <footer className="border-t border-border bg-surface-2/60">
-      <Container className="py-12 sm:py-16">
+      <Container className="py-9 sm:py-12">
         <div className="grid gap-10 md:grid-cols-[1.4fr_repeat(3,1fr)]">
           <div>
             <Logo />
@@ -100,7 +100,7 @@ export function Footer() {
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:contents">
             {columns.map((col) => (
               <nav key={col.title} aria-label={col.title}>
-                <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-fg">{col.title}</h2>
+                <h2 className="text-sm font-bold text-fg">{col.title}</h2>
                 <ul className="mt-4 space-y-3">
                   {col.links.map((l) => (
                     <li key={l.label}>
@@ -118,7 +118,7 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col-reverse gap-6 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-8 flex flex-col-reverse gap-6 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-muted">© 2026 HEYLO. Made for moments. Made in Pakistan.</p>
           <ul className="flex items-center gap-2">
             {socials.map(({ label, href, Icon }) => (

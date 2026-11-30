@@ -46,7 +46,7 @@ export function SearchForm({
         type="submit"
         aria-label={buttonLabel}
         className={cn(
-          "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md bg-brand text-sm font-semibold text-white transition hover:bg-brand-strong dark:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
+          "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md bg-brand text-sm font-semibold text-white transition hover:bg-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg dark:text-slate-950",
           compact ? "size-9 p-0" : "px-4 py-2",
         )}
       >

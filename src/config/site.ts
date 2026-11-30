@@ -10,5 +10,5 @@ export const siteConfig = {
     { label: "For business", href: "#" },
   ],
   paymentMethods: ["Visa", "Mastercard", "Bank transfer"],
-  upcomingPaymentMethods: ["JazzCash", "easypaisa", "Raast"],
+  localPaymentMethods: ["JazzCash", "easypaisa", "Raast"],
 } as const;
