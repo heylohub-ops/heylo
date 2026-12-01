@@ -19,7 +19,7 @@ export function Hero() {
             id="hero-title"
             className="text-[1.75rem] font-extrabold leading-[1.08] tracking-tight text-fg min-[400px]:text-[2rem] sm:text-5xl lg:text-[2.5rem] xl:text-[3.25rem]"
           >
-            <span className="block">Your favorite stars.</span>
+            <span className="block">Your favorite stars,</span>
             <span className="block">
               Your <span className="text-gradient">personal moments.</span>
             </span>

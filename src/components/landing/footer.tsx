@@ -95,7 +95,7 @@ export function Footer() {
         <div className="grid gap-10 md:grid-cols-[1.4fr_repeat(3,1fr)]">
           <div>
             <Logo />
-            <p className="mt-3 max-w-xs text-sm text-muted">Your favorite stars. Your personal moments.</p>
+            <p className="mt-3 max-w-xs text-sm text-muted">Your favorite stars, Your personal moments.</p>
           </div>
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:contents">
             {columns.map((col) => (
@@ -119,7 +119,7 @@ export function Footer() {
         </div>
 
         <div className="mt-8 flex flex-col-reverse gap-6 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-muted">© 2026 HEYLO. Made for moments. Made in Pakistan.</p>
+          <p className="text-xs text-muted">© 2026 HEYLO. Made for moments.</p>
           <ul className="flex items-center gap-2">
             {socials.map(({ label, href, Icon }) => (
               <li key={label}>
