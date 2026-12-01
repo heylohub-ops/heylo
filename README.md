@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# HEYLO
 
-## Getting Started
+Marketplace for personalised video messages from Pakistani stars. Architecture and decisions: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-First, run the development server:
+## Getting started
 
 ```bash
+npm install
+cp .env.example .env.local   # then fill in the Supabase values (see below)
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. The landing page works without Supabase. Login and signup need the setup below.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Supabase and Google sign-in setup (one-time)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. **Create the project** at supabase.com, in the region closest to Pakistan (Mumbai, `ap-south-1`).
+2. **Load the database:**
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <your-project-ref>
+   npx supabase db push
+   ```
+   `db push` doesn't run `supabase/seed.sql`, so paste that file into the Supabase SQL editor once to add the categories.
+3. **Env vars:** in Project Settings → API Keys, copy the project URL and the publishable key into `.env.local`.
+4. **Auth URLs:** in Authentication → URL Configuration:
+   - Site URL: `http://localhost:3000` (the real domain in production)
+   - Redirect URLs: `http://localhost:3000/auth/callback**` plus the production and Vercel preview equivalents
+5. **Google:**
+   - In Google Cloud Console → APIs & Services → Credentials, create an *OAuth client ID* (type: Web application).
+   - Authorised redirect URI: `https://<your-project-ref>.supabase.co/auth/v1/callback`
+   - Paste the client ID and secret into Supabase → Authentication → Providers → Google, and enable it.
+   - Fill in the OAuth consent screen (app name HEYLO, logo, support email).
+6. **Confirmation email** (recommended, so links work when opened on another device). In Authentication → Email Templates → Confirm signup, change the link to:
+   ```html
+   <a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">Confirm your email</a>
+   ```
+   Supabase's built-in email sender is rate-limited and meant for testing. Before launch, set up custom SMTP (for example Resend) in Authentication → SMTP Settings.
 
-## Learn More
+## Scripts
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `npm run dev`: start the dev server
+- `npm run build`: production build (also checks Cache Components rules)
+- `npm run lint`: run ESLint
