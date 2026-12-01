@@ -13,7 +13,11 @@ import { cn } from "@/lib/utils";
 const focusRing =
   "outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg";
 
-export function Navbar() {
+/**
+ * `account` and `mobileAccount` are server-rendered slots (see features/auth/components/account-nav),
+ * so this client component never reads the session itself.
+ */
+export function Navbar({ account, mobileAccount }: { account?: React.ReactNode; mobileAccount?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const menuId = useId();
@@ -131,21 +135,7 @@ export function Navbar() {
               >
                 <Heart className="size-[18px]" aria-hidden />
               </Link>
-              <Link
-                href="/login"
-                className={cn("hidden rounded-md px-2 text-sm text-fg/90 transition hover:text-brand lg:inline-block", focusRing)}
-              >
-                Log in
-              </Link>
-              <Link
-                href="/join"
-                className={cn(
-                  "hidden items-center gap-1 rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-strong dark:text-slate-950 lg:inline-flex",
-                  focusRing,
-                )}
-              >
-                Join as a star <ArrowUpRight className="size-4" aria-hidden />
-              </Link>
+              {account}
 
               <button
                 ref={toggleRef}
@@ -187,27 +177,13 @@ export function Navbar() {
               ))}
             </ul>
           </nav>
-          <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-4">
-            <Link
-              href="/login"
-              onClick={() => setOpen(false)}
-              className={cn(
-                "rounded-md border border-border px-4 py-2.5 text-center text-sm font-medium text-fg transition hover:border-brand hover:text-brand",
-                focusRing,
-              )}
-            >
-              Log in
-            </Link>
-            <Link
-              href="/join"
-              onClick={() => setOpen(false)}
-              className={cn(
-                "inline-flex items-center justify-center gap-1 rounded-md bg-brand px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-strong dark:text-slate-950",
-                focusRing,
-              )}
-            >
-              Join as a star <ArrowUpRight className="size-4" aria-hidden />
-            </Link>
+          {/* Close the panel when any link in the server-rendered account slot is clicked. */}
+          <div
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest("a")) setOpen(false);
+            }}
+          >
+            {mobileAccount}
           </div>
         </Container>
       </div>

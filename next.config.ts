@@ -5,7 +5,11 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   images: {
     // Placeholder portraits for demo talent. Replace with Supabase Storage host later.
-    remotePatterns: [{ protocol: "https", hostname: "i.pravatar.cc" }],
+    remotePatterns: [
+      { protocol: "https", hostname: "i.pravatar.cc" },
+      // Google account profile photos (copied into profiles.avatar_url on Google sign-in).
+      { protocol: "https", hostname: "lh3.googleusercontent.com" },
+    ],
   },
   turbopack: {
     rules: {

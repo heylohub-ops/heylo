@@ -17,7 +17,7 @@ Schema source of truth: [`supabase/migrations/20261128000000_initial_schema.sql`
 | File storage | Supabase Storage | Private bucket plus signed URLs for delivered videos, public buckets for avatars and samples. |
 | Realtime | Supabase Realtime | Live booking-status updates in `/orders/[id]` and `/studio/requests`. |
 | Background jobs | Supabase Edge Functions plus scheduled triggers (pg_cron) | Expiring overdue bookings, auto-completing deliveries, sending email. |
-| Validation and forms | Zod + React Hook Form | One schema per form, used on both the client and the server action. |
+| Validation and forms | Zod + React 19 `useActionState` (React Hook Form only for large multi-step forms) | One schema per form, used on both the client and the server action. Forms post to server actions, so they work before JS loads. |
 | Email | Resend (React Email templates) | Simple API with good deliverability. |
 | Payments | `PaymentProvider` interface (gateway TBD: Safepay, JazzCash or easypaisa; Stripe later) | Lets us choose or switch gateways without touching booking logic. |
 | Hosting | Vercel | Native Next.js hosting with preview deploys per PR. |
@@ -35,8 +35,10 @@ src/app/
     t/[slug]/                  /t/<talent-slug>   talent profile, services, samples, reviews
     book/[slug]/               /book/<slug>       booking form + checkout (auth required at submit)
   (auth)/
-    login/  signup/  verify/   email, Google, phone OTP
-    auth/callback/             OAuth / magic-link callback route handler
+    login/  signup/            email + password, Google (phone OTP later)
+    join/                      /join              creator signup (static; signed-in users go to /join/apply)
+    join/apply/                /join/apply        creator application -> talents row (pending_review)
+    auth/callback/             Google (?code) and email-confirmation (?token_hash) callback route handler
   (account)/                   role: any signed-in user
     orders/                    /orders            order history + statuses
     orders/[id]/               /orders/<id>       timeline, watch/download video, review, support
