@@ -49,6 +49,7 @@ export async function getOverviewStats(): Promise<OverviewStats> {
     supabase.from("payments").select("amount_pkr, kind").eq("status", "succeeded"),
     supabase.from("profiles").select("created_at").gte("created_at", since30.toISOString()),
   ]);
+  logErrors("getOverviewStats", { users, users7, bookings, payments, recentSignups });
 
   let revenuePkr = 0;
   for (const p of (payments.data ?? []) as { amount_pkr: number; kind: string }[]) {
@@ -77,10 +78,18 @@ export async function getOverviewStats(): Promise<OverviewStats> {
 
 export async function getTalentCounts(): Promise<Record<TalentStatus, number>> {
   const supabase = await createClient();
-  const { data } = await supabase.from("talents").select("status");
+  const { data, error } = await supabase.from("talents").select("status");
+  if (error) console.error("getTalentCounts failed", error);
   const counts = Object.fromEntries(TALENT_STATUSES.map((s) => [s, 0])) as Record<TalentStatus, number>;
   for (const row of (data ?? []) as { status: TalentStatus }[]) counts[row.status] += 1;
   return counts;
+}
+
+/** Supabase returns errors instead of throwing; surface them in the server logs (Vercel → Logs). */
+function logErrors(where: string, results: Record<string, { error: unknown }>) {
+  for (const [name, result] of Object.entries(results)) {
+    if (result.error) console.error(`${where}: ${name} query failed`, result.error);
+  }
 }
 
 function dayKey(d: Date) {
@@ -117,13 +126,20 @@ export async function getTalents(status: TalentStatus | "all"): Promise<AdminTal
   let query = supabase
     .from("talents")
     .select(
-      "id, slug, display_name, headline, status, social_links, created_at, profiles(email, full_name), talent_categories(is_primary, categories(name))",
+      // talents and profiles are also linked through bookings, reviews and favorites, so name the
+      // owner foreign key explicitly; a bare `profiles(...)` is ambiguous and PostgREST rejects it.
+      "id, slug, display_name, headline, status, social_links, created_at, profiles!talents_user_id_fkey(email, full_name), talent_categories(is_primary, categories(name))",
     )
     .order("created_at", { ascending: status === "pending_review" }) // oldest pending first
     .limit(200);
   if (status !== "all") query = query.eq("status", status);
 
-  const { data } = await query;
+  const { data, error } = await query;
+  if (error) {
+    // Throw rather than showing a misleading "No applications waiting".
+    console.error("getTalents failed", error);
+    throw new Error(`Couldn't load creator applications: ${error.message}`);
+  }
   return ((data ?? []) as unknown as TalentRow[]).map((t) => {
     const primary = t.talent_categories.find((c) => c.is_primary) ?? t.talent_categories[0];
     return {
@@ -166,7 +182,8 @@ export async function getUsers({ q, role, page }: { q?: string; role?: string; p
   const term = (q ?? "").replace(/[^\p{L}\p{N}@.\-_ ]/gu, "").trim().slice(0, 60);
   if (term) query = query.or(`email.ilike.%${term}%,full_name.ilike.%${term}%`);
 
-  const { data, count } = await query;
+  const { data, count, error } = await query;
+  if (error) console.error("getUsers failed", error);
   const users: AdminUser[] = ((data ?? []) as { id: string; full_name: string | null; email: string | null; role: AdminUser["role"]; created_at: string }[]).map(
     (u) => ({ id: u.id, fullName: u.full_name, email: u.email, role: u.role, createdAt: u.created_at }),
   );
