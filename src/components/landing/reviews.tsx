@@ -22,7 +22,7 @@ export function Reviews() {
     <section aria-labelledby="reviews-title" className="py-10 sm:py-14">
       <Container>
         <SectionHeading
-          title={<span id="reviews-title">Real reactions. Real moments.</span>}
+          title={<span id="reviews-title">Real reactions, Real moments.</span>}
           action={
             <div className="inline-flex items-center gap-3 self-start rounded-full border border-border bg-surface px-4 py-2 sm:self-auto">
               <Star className="size-5 fill-gold text-gold" aria-hidden />

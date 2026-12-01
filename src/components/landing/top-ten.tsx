@@ -33,7 +33,7 @@ export function TopTen() {
       <Container>
         <SectionHeading
           title={<span id="spotlight-title">Spotlight Stars</span>}
-          subtitle="Big personalities. Personal connections. Find your perfect star."
+          subtitle="Make someone's moments unforgettable."
           action={
             <Link
               href="/browse"
@@ -50,13 +50,40 @@ export function TopTen() {
         <ol
           ref={trackRef}
           aria-label="Spotlight stars"
-          className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:scroll-px-0 lg:px-0"
+          className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:scroll-px-0 lg:px-0"
         >
-          {topTen.slice(0, 10).map((talent, i) => (
-            <li key={talent.id} className="w-[70vw] max-w-[260px] shrink-0 snap-start sm:w-[220px]">
-              <TalentCard talent={talent} rank={i + 1} />
-            </li>
-          ))}
+          {topTen.slice(0, 10).map((talent, i) => {
+            const rank = i + 1;
+            return (
+              <li
+                key={talent.id}
+                className={cn(
+                  "group relative w-[78vw] max-w-[300px] shrink-0 snap-start sm:w-[270px]",
+                  rank === 10 ? "pl-[4.5rem]" : "pl-12",
+                )}
+              >
+                {/* Decorative rank numeral, sits behind the card */}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "pointer-events-none absolute bottom-1 left-0 select-none font-black leading-[0.75] tracking-[-0.08em]",
+                    "bg-gradient-to-t from-brand via-brand/60 to-brand/5 bg-clip-text text-transparent",
+                    "text-[9rem] transition duration-300 group-hover:-translate-y-1 group-hover:scale-105 group-hover:origin-bottom-left",
+                    rank === 10 && "text-[8rem]",
+                  )}
+                >
+                  {rank}
+                </span>
+
+                <span className="sr-only">Rank {rank}</span>
+
+                {/* Card sits above the numeral */}
+                <div className="relative z-10">
+                  <TalentCard talent={talent} />
+                </div>
+              </li>
+            );
+          })}
         </ol>
 
         <div className="mt-3 flex items-center justify-between gap-4">

@@ -30,33 +30,20 @@ export function TalentCta() {
           </Link>
         </div>
 
-        <div className="mt-8 flex flex-col gap-6 border-t border-border pt-6 md:flex-row md:items-start md:justify-between">
-          <p className="text-sm font-bold text-fg">Made for global audience</p>
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-8">
-            <ul aria-label="Supported payment methods" className="flex flex-wrap gap-2">
-              {siteConfig.paymentMethods.map((m) => (
-                <li
-                  key={m}
-                  className="rounded-full border border-border bg-surface px-2.5 py-1 text-xs text-muted"
-                >
-                  {m}
-                </li>
-              ))}
-            </ul>
-            <div>
-              <p className="text-sm font-bold text-fg">Local payments available</p>
-              <ul aria-label="Local payment methods" className="mt-2 flex flex-wrap gap-2">
-                {siteConfig.localPaymentMethods.map((m) => (
-                  <li
-                    key={m}
-                    className="rounded-full border border-brand/25 bg-brand-soft/60 px-2.5 py-1 text-xs font-medium text-fg"
-                  >
-                    {m}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
+        <div className="mt-8 flex flex-col gap-4 border-t border-border pt-6 md:flex-row md:items-center md:justify-between">
+          <p className="text-sm font-bold text-fg">
+            Made for global audience with integrated local payments
+          </p>
+          <ul aria-label="Supported payment methods" className="flex flex-wrap gap-2">
+            {[...siteConfig.paymentMethods, ...siteConfig.localPaymentMethods].map((m) => (
+              <li
+                key={m}
+                className="rounded-full border border-border bg-surface px-2.5 py-1 text-xs text-muted"
+              >
+                {m}
+              </li>
+            ))}
+          </ul>
         </div>
       </Container>
     </section>
