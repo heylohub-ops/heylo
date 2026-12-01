@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { formatPKR } from "@/lib/utils";
-import { PageTitle, Panel, StatusBadge, formatDate } from "@/features/admin/components/admin-ui";
+import { PageTitle, Panel } from "@/features/admin/components/admin-ui";
+import { CreatorApplicationCard } from "@/features/admin/components/creator-application-card";
 import { SignupsChart } from "@/features/admin/components/signups-chart";
 import { getOverviewStats, getTalents } from "@/features/admin/queries";
+
+const PENDING_ON_OVERVIEW = 10;
 
 export default async function AdminOverviewPage() {
   const [stats, pending] = await Promise.all([getOverviewStats(), getTalents("pending_review")]);
@@ -17,7 +20,7 @@ export default async function AdminOverviewPage() {
         <StatTile
           label="Pending applications"
           value={t.pending_review}
-          note={t.pending_review ? "Waiting for your review" : "All caught up"}
+          note={t.pending_review ? "Review now →" : "All caught up"}
           href="/admin/creators"
           highlight={t.pending_review > 0}
         />
@@ -25,38 +28,36 @@ export default async function AdminOverviewPage() {
         <StatTile label="Revenue" value={formatPKR(stats.revenuePkr)} note={`${stats.totalBookings} bookings`} />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <Panel title="New signups">
-          <SignupsChart data={stats.signupsByDay} />
-        </Panel>
-
-        <Panel
-          title="Waiting for review"
-          action={
+      <Panel className="mt-6 p-0">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+          <h2 className="text-sm font-semibold text-fg">
+            Creator applications waiting for review{" "}
+            <span className="tabular-nums text-muted">({pending.length})</span>
+          </h2>
+          {pending.length > PENDING_ON_OVERVIEW && (
             <Link href="/admin/creators" className="text-xs font-semibold text-brand hover:underline">
-              Review all →
+              See all {pending.length} →
             </Link>
-          }
-        >
-          {pending.length === 0 ? (
-            <p className="text-sm text-muted">No applications waiting.</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {pending.slice(0, 6).map((talent) => (
-                <li key={talent.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-fg">{talent.displayName}</p>
-                    <p className="truncate text-xs text-muted">
-                      {talent.category ?? "No category"} · applied {formatDate(talent.createdAt)}
-                    </p>
-                  </div>
-                  <StatusBadge status={talent.status} />
-                </li>
-              ))}
-            </ul>
           )}
-        </Panel>
-      </div>
+        </div>
+        {pending.length === 0 ? (
+          <p className="p-5 text-sm text-muted">
+            No applications waiting. New ones appear here when someone applies via “Join as a star”.
+          </p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {pending.slice(0, PENDING_ON_OVERVIEW).map((talent) => (
+              <li key={talent.id}>
+                <CreatorApplicationCard talent={talent} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      <Panel title="New signups" className="mt-6">
+        <SignupsChart data={stats.signupsByDay} />
+      </Panel>
     </>
   );
 }
