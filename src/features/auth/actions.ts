@@ -35,7 +35,15 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
     return { error: "Invalid email or password.", values };
   }
 
-  redirect(safeNext(formData.get("next")));
+  const next = safeNext(formData.get("next"));
+  if (next !== "/") redirect(next); // they were headed somewhere specific
+
+  // Default landing: creators and admins go straight to their dashboard.
+  const { data: auth } = await supabase.auth.getClaims();
+  const { data: profile } = auth?.claims?.sub
+    ? await supabase.from("profiles").select("role").eq("id", auth.claims.sub).maybeSingle()
+    : { data: null };
+  redirect(profile?.role === "talent" ? "/studio" : profile?.role === "admin" ? "/admin" : "/");
 }
 
 export async function signUp(_prev: FormState, formData: FormData): Promise<FormState> {
