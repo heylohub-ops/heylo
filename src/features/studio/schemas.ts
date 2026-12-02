@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+/** Optional https link; empty is fine. */
+const optionalUrl = z
+  .string()
+  .trim()
+  .refine((u) => u === "" || (/^https?:\/\//i.test(u) && URL.canParse(u)), "Enter a full link starting with https://");
+
 export const profileSchema = z.object({
   displayName: z.string().trim().min(2, "Enter your stage name").max(60, "Name is too long"),
   headline: z.string().trim().max(80, "Keep it under 80 characters"),
@@ -10,6 +16,10 @@ export const profileSchema = z.object({
     .trim()
     .url("Enter a full link, e.g. https://instagram.com/yourname")
     .refine((u) => /^https?:\/\//i.test(u), "Link must start with https://"),
+  instagram: optionalUrl,
+  youtube: optionalUrl,
+  tiktok: optionalUrl,
+  extraCategoryIds: z.array(z.string().uuid()).max(3, "Pick up to 3 extra categories"),
 });
 
 const whole = (label: string, min: number, max: number) =>
@@ -83,4 +93,18 @@ export const MIN_PAYOUT_PKR = 1000; // keep in sync with talent_request_payout()
 
 export const payoutRequestSchema = z.object({
   amount: z.coerce.number({ error: "Enter an amount" }).int("Use a whole number of rupees").min(MIN_PAYOUT_PKR, `The minimum payout is PKR ${MIN_PAYOUT_PKR.toLocaleString("en-PK")}`),
+});
+
+export const replySchema = z.object({
+  reviewId: z.string().uuid(),
+  reply: z.string().trim().max(1000, "Keep your reply under 1000 characters"),
+});
+
+export const SAMPLE_TYPES = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" } as const;
+export const MAX_SAMPLE_BYTES = 100 * 1024 * 1024; // matches the samples bucket limit
+export const MAX_SAMPLES = 6;
+
+export const ticketSchema = z.object({
+  subject: z.string().trim().min(3, "Add a short subject").max(120, "Subject is too long"),
+  body: z.string().trim().min(10, "Tell us a bit more (at least 10 characters)").max(2000, "Keep it under 2000 characters"),
 });

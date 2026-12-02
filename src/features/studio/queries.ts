@@ -17,7 +17,11 @@ export type StudioTalent = {
   avatarUrl: string | null;
   coverUrl: string | null;
   socialUrl: string | null;
+  instagram: string | null;
+  youtube: string | null;
+  tiktok: string | null;
   categoryId: string | null;
+  extraCategoryIds: string[];
   acceptingRequests: boolean;
   awayUntil: string | null;
   ratingAvg: number;
@@ -84,7 +88,11 @@ const loadTalent = cache(async (userId: string): Promise<StudioTalent> => {
     avatarUrl: publicFileUrl("avatars", row.avatar_path),
     coverUrl: publicFileUrl("avatars", row.cover_path),
     socialUrl: row.social_links?.primary ?? null,
+    instagram: row.social_links?.instagram ?? null,
+    youtube: row.social_links?.youtube ?? null,
+    tiktok: row.social_links?.tiktok ?? null,
     categoryId: primary?.category_id ?? null,
+    extraCategoryIds: row.talent_categories.filter((c) => c !== primary).map((c) => c.category_id),
     acceptingRequests: row.accepting_requests,
     awayUntil: row.away_until,
     ratingAvg: Number(row.rating_avg),
@@ -159,9 +167,10 @@ export async function getStudioStats(talentId: string) {
   startOfMonth.setDate(1);
   startOfMonth.setHours(0, 0, 0, 0);
 
-  const [newRequests, inProgress, earnings] = await Promise.all([
+  const dueBefore = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  const [newRequests, dueSoon, earnings] = await Promise.all([
     supabase.from("bookings").select("*", { count: "exact", head: true }).eq("talent_id", talentId).eq("status", "paid"),
-    supabase.from("bookings").select("*", { count: "exact", head: true }).eq("talent_id", talentId).in("status", ["accepted", "in_progress"]),
+    supabase.from("bookings").select("*", { count: "exact", head: true }).eq("talent_id", talentId).in("status", ["accepted", "in_progress"]).lte("due_at", dueBefore),
     supabase
       .from("ledger_entries")
       .select("amount_pkr")
@@ -169,11 +178,11 @@ export async function getStudioStats(talentId: string) {
       .in("entry_type", ["earning", "reversal"])
       .gte("created_at", startOfMonth.toISOString()),
   ]);
-  for (const [name, r] of Object.entries({ newRequests, inProgress, earnings })) {
+  for (const [name, r] of Object.entries({ newRequests, dueSoon, earnings })) {
     if (r.error) console.error(`getStudioStats: ${name} failed`, r.error);
   }
   const monthEarningsPkr = ((earnings.data ?? []) as { amount_pkr: number }[]).reduce((sum, e) => sum + e.amount_pkr, 0);
-  return { newRequests: newRequests.count ?? 0, inProgress: inProgress.count ?? 0, monthEarningsPkr };
+  return { newRequests: newRequests.count ?? 0, dueSoon: dueSoon.count ?? 0, monthEarningsPkr };
 }
 
 // ---------------------------------------------------------------------------
@@ -390,4 +399,87 @@ export async function getEarnings(talentId: string): Promise<EarningsData> {
     ledger: ledgerRows.slice(0, 50),
     payouts: payoutRows,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Reviews, samples, support
+// ---------------------------------------------------------------------------
+
+export type StudioReview = {
+  id: string;
+  rating: number;
+  body: string | null;
+  reply: string | null;
+  repliedAt: string | null;
+  createdAt: string;
+  reviewer: string;
+  occasion: string | null;
+};
+
+export async function getMyReviews(talentId: string): Promise<StudioReview[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("reviews")
+    .select("id, rating, body, reply, replied_at, created_at, is_published, bookings(from_name, occasions(label))")
+    .eq("talent_id", talentId)
+    .eq("is_published", true)
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) console.error("getMyReviews failed", error);
+  return ((data ?? []) as unknown as {
+    id: string;
+    rating: number;
+    body: string | null;
+    reply: string | null;
+    replied_at: string | null;
+    created_at: string;
+    bookings: { from_name: string | null; occasions: { label: string } | null } | null;
+  }[]).map((r) => ({
+    id: r.id,
+    rating: r.rating,
+    body: r.body,
+    reply: r.reply,
+    repliedAt: r.replied_at,
+    createdAt: r.created_at,
+    reviewer: r.bookings?.from_name || "A fan",
+    occasion: r.bookings?.occasions?.label ?? null,
+  }));
+}
+
+export type StudioSample = { id: string; caption: string | null; path: string; url: string | null };
+
+export async function getMySamples(talentId: string): Promise<StudioSample[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("talent_samples")
+    .select("id, caption, storage_path")
+    .eq("talent_id", talentId)
+    .order("sort_order")
+    .order("created_at");
+  if (error) console.error("getMySamples failed", error);
+  return ((data ?? []) as { id: string; caption: string | null; storage_path: string }[]).map((r) => ({
+    id: r.id,
+    caption: r.caption,
+    path: r.storage_path,
+    url: publicFileUrl("samples", r.storage_path),
+  }));
+}
+
+export type StudioTicket = { id: string; subject: string; status: "open" | "pending" | "resolved" | "closed"; createdAt: string };
+
+export async function getMyTickets(userId: string): Promise<StudioTicket[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("support_tickets")
+    .select("id, subject, status, created_at")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (error) console.error("getMyTickets failed", error);
+  return ((data ?? []) as { id: string; subject: string; status: StudioTicket["status"]; created_at: string }[]).map((t) => ({
+    id: t.id,
+    subject: t.subject,
+    status: t.status,
+    createdAt: t.created_at,
+  }));
 }

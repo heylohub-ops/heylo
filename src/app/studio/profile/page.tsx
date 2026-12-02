@@ -1,16 +1,23 @@
 import { PageTitle, Panel } from "@/components/shared/dashboard-ui";
 import { getActiveCategories } from "@/features/auth/queries";
 import { ProfileForm } from "@/features/studio/components/profile-form";
-import { requireTalent } from "@/features/studio/queries";
+import { SamplesManager } from "@/features/studio/components/samples-manager";
+import { getMySamples, requireTalent } from "@/features/studio/queries";
 
 export default async function StudioProfilePage() {
-  const [talent, categories] = await Promise.all([requireTalent("/studio/profile"), getActiveCategories()]);
+  const talent = await requireTalent("/studio/profile");
+  const [categories, samples] = await Promise.all([getActiveCategories(), getMySamples(talent.id)]);
   return (
     <>
       <PageTitle title="Profile" subtitle="This is what fans see on your public page." />
-      <Panel className="max-w-2xl">
-        <ProfileForm talent={talent} categories={categories} />
-      </Panel>
+      <div className="grid max-w-2xl gap-6">
+        <Panel>
+          <ProfileForm talent={talent} categories={categories} />
+        </Panel>
+        <Panel title="Sample videos">
+          <SamplesManager samples={samples} />
+        </Panel>
+      </div>
     </>
   );
 }

@@ -11,7 +11,9 @@ const LINKS = [
   { href: "/studio/deliveries", label: "Deliveries" },
   { href: "/studio/services", label: "Services" },
   { href: "/studio/earnings", label: "Earnings" },
+  { href: "/studio/reviews", label: "Reviews" },
   { href: "/studio/profile", label: "Profile" },
+  { href: "/studio/help", label: "Help" },
 ] as const;
 
 export function StudioNav() {

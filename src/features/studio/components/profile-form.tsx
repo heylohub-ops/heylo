@@ -64,6 +64,19 @@ export function ProfileForm({ talent, categories }: { talent: StudioTalent; cate
         </select>
       </FieldShell>
 
+      <fieldset className="grid gap-2">
+        <legend className="text-sm font-medium text-fg">Also known for (optional, up to 3)</legend>
+        <div className="flex flex-wrap gap-2">
+          {categories.map((c) => (
+            <label key={c.id} className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm text-fg has-[:checked]:border-brand has-[:checked]:bg-brand-soft">
+              <input type="checkbox" name="extraCategoryIds" value={c.id} defaultChecked={talent.extraCategoryIds.includes(c.id)} className="size-3.5 accent-[var(--brand)]" />
+              {c.name}
+            </label>
+          ))}
+        </div>
+        {errors.extraCategoryIds && <p className="text-xs text-red-500">{errors.extraCategoryIds}</p>}
+      </fieldset>
+
       <Field
         label="Main social profile"
         name="socialUrl"
@@ -74,6 +87,12 @@ export function ProfileForm({ talent, categories }: { talent: StudioTalent; cate
         defaultValue={values.socialUrl ?? talent.socialUrl ?? ""}
         error={errors.socialUrl}
       />
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field label="Instagram (optional)" name="instagram" type="url" inputMode="url" placeholder="https://instagram.com/…" defaultValue={values.instagram ?? talent.instagram ?? ""} error={errors.instagram} />
+        <Field label="YouTube (optional)" name="youtube" type="url" inputMode="url" placeholder="https://youtube.com/…" defaultValue={values.youtube ?? talent.youtube ?? ""} error={errors.youtube} />
+        <Field label="TikTok (optional)" name="tiktok" type="url" inputMode="url" placeholder="https://tiktok.com/@…" defaultValue={values.tiktok ?? talent.tiktok ?? ""} error={errors.tiktok} />
+      </div>
 
       {state?.error && <FormAlert>{state.error}</FormAlert>}
       {state?.message && <FormAlert tone="success">{state.message}</FormAlert>}

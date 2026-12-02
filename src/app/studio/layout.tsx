@@ -8,6 +8,7 @@ import { Logo } from "@/components/shared/logo";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { focusRing } from "@/components/ui/button";
 import { StudioNav } from "@/features/studio/components/studio-nav";
+import { LiveUpdates } from "@/features/studio/components/live-updates";
 import { requireTalent } from "@/features/studio/queries";
 
 export const metadata: Metadata = {
@@ -50,6 +51,11 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
 }
 
 async function StudioGate({ children }: { children: React.ReactNode }) {
-  await requireTalent();
-  return children;
+  const talent = await requireTalent();
+  return (
+    <>
+      <LiveUpdates talentId={talent.id} />
+      {children}
+    </>
+  );
 }

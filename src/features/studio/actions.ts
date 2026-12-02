@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { toFieldErrors, type FormState } from "@/features/auth/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { z } from "zod";
-import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, VIDEO_TYPES, payoutAccountSchema, payoutRequestSchema, profileSchema, respondSchema, serviceSchema } from "./schemas";
+import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_SAMPLES, MAX_SAMPLE_BYTES, MAX_VIDEO_BYTES, SAMPLE_TYPES, VIDEO_TYPES, payoutAccountSchema, payoutRequestSchema, profileSchema, replySchema, respondSchema, serviceSchema, ticketSchema } from "./schemas";
 import { buildChecklist, getMyServices, requireTalent } from "./queries";
 
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "");
@@ -34,20 +34,26 @@ export async function updateProfile(_prev: FormState, formData: FormData): Promi
     bio: text(formData, "bio"),
     categoryId: text(formData, "categoryId"),
     socialUrl: text(formData, "socialUrl"),
+    instagram: text(formData, "instagram"),
+    youtube: text(formData, "youtube"),
+    tiktok: text(formData, "tiktok"),
   };
-  const parsed = profileSchema.safeParse(values);
+  const extraRaw = formData.getAll("extraCategoryIds").map(String);
+  const parsed = profileSchema.safeParse({ ...values, extraCategoryIds: extraRaw });
   if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
-  const { displayName, headline, bio, categoryId, socialUrl } = parsed.data;
+  const { displayName, headline, bio, categoryId, socialUrl, instagram, youtube, tiktok } = parsed.data;
+  const extraCategoryIds = [...new Set(parsed.data.extraCategoryIds)].filter((id) => id !== categoryId);
 
   const supabase = await createClient();
-  const { data: category } = await supabase.from("categories").select("id").eq("id", categoryId).eq("active", true).maybeSingle();
-  if (!category) return { fieldErrors: { categoryId: "Pick a category" }, values };
+  const wanted = [categoryId, ...extraCategoryIds];
+  const { data: validCategories } = await supabase.from("categories").select("id").in("id", wanted).eq("active", true);
+  if ((validCategories ?? []).length !== wanted.length) return { fieldErrors: { categoryId: "Pick a valid category" }, values };
 
   const update: Record<string, unknown> = {
     display_name: displayName,
     headline: headline || null,
     bio: bio || null,
-    social_links: { primary: socialUrl },
+    social_links: Object.fromEntries(Object.entries({ primary: socialUrl, instagram, youtube, tiktok }).filter(([, v]) => v)),
   };
 
   const oldPaths: string[] = [];
@@ -67,14 +73,13 @@ export async function updateProfile(_prev: FormState, formData: FormData): Promi
     return { error: "We couldn't save your profile. Please try again.", values };
   }
 
-  if (categoryId !== talent.categoryId) {
-    // Only one primary category per talent (unique index), so demote the old one first.
-    await supabase.from("talent_categories").update({ is_primary: false }).eq("talent_id", talent.id).eq("is_primary", true);
-    const { error: catError } = await supabase
-      .from("talent_categories")
-      .upsert({ talent_id: talent.id, category_id: categoryId, is_primary: true }, { onConflict: "talent_id,category_id" });
-    if (catError) console.error("updateProfile: category change failed", catError);
-  }
+  // Sync categories: one primary (unique index), plus up to 3 extras.
+  await supabase.from("talent_categories").update({ is_primary: false }).eq("talent_id", talent.id).eq("is_primary", true);
+  await supabase.from("talent_categories").delete().eq("talent_id", talent.id).not("category_id", "in", `(${wanted.join(",")})`);
+  const { error: catError } = await supabase
+    .from("talent_categories")
+    .upsert(wanted.map((id) => ({ talent_id: talent.id, category_id: id, is_primary: id === categoryId })), { onConflict: "talent_id,category_id" });
+  if (catError) console.error("updateProfile: category sync failed", catError);
 
   if (oldPaths.length) await supabase.storage.from("avatars").remove(oldPaths); // best effort
 
@@ -290,4 +295,91 @@ export async function requestPayout(_prev: FormState, formData: FormData): Promi
 
   revalidatePath("/studio/earnings");
   return { message: "Payout requested. We'll pay it to your account and update the status here." };
+}
+
+// ---------------------------------------------------------------------------
+// Sample videos (public `samples` bucket, <talent id>/<file>)
+// ---------------------------------------------------------------------------
+
+export async function prepareSample(mimeType: string, sizeBytes: number): Promise<PrepareResult> {
+  const talent = await requireTalent("/studio/profile");
+  const ext = SAMPLE_TYPES[mimeType as keyof typeof SAMPLE_TYPES];
+  if (!ext) return { error: "Use an MP4, MOV or WebM video." };
+  if (!(sizeBytes > 0) || sizeBytes > MAX_SAMPLE_BYTES) return { error: "Sample videos must be 100 MB or smaller." };
+
+  const supabase = await createClient();
+  const { count } = await supabase.from("talent_samples").select("*", { count: "exact", head: true }).eq("talent_id", talent.id);
+  if ((count ?? 0) >= MAX_SAMPLES) return { error: `You can have up to ${MAX_SAMPLES} sample videos. Delete one first.` };
+
+  const path = `${talent.id}/${crypto.randomUUID()}.${ext}`;
+  const { data, error } = await supabase.storage.from("samples").createSignedUploadUrl(path);
+  if (error || !data) {
+    console.error("prepareSample failed", error);
+    return { error: "We couldn't start the upload. Please try again." };
+  }
+  return { path, token: data.token };
+}
+
+export async function completeSample(path: string, caption: string): Promise<FormState> {
+  const talent = await requireTalent("/studio/profile");
+  if (!path.startsWith(`${talent.id}/`)) return { error: "Invalid request." };
+  const cleanCaption = caption.trim().slice(0, 120);
+
+  const supabase = await createClient();
+  const { data: exists } = await supabase.storage.from("samples").exists(path);
+  if (!exists) return { error: "The upload didn't finish. Please try again." };
+
+  const { error } = await supabase.from("talent_samples").insert({ talent_id: talent.id, storage_path: path, caption: cleanCaption || null });
+  if (error) {
+    console.error("completeSample failed", error);
+    return { error: "We couldn't save that video. Please try again." };
+  }
+  revalidatePath("/studio/profile");
+  return { message: "Sample added." };
+}
+
+export async function deleteSample(formData: FormData) {
+  const talent = await requireTalent("/studio/profile");
+  const id = text(formData, "sampleId");
+  if (!z.string().uuid().safeParse(id).success) return;
+
+  const supabase = await createClient();
+  const { data } = await supabase.from("talent_samples").delete().eq("id", id).eq("talent_id", talent.id).select("storage_path").maybeSingle();
+  if (data?.storage_path) await supabase.storage.from("samples").remove([data.storage_path]); // best effort
+  revalidatePath("/studio/profile");
+}
+
+// ---------------------------------------------------------------------------
+// Reviews & support
+// ---------------------------------------------------------------------------
+
+export async function replyToReview(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireTalent("/studio/reviews");
+  const parsed = replySchema.safeParse({ reviewId: text(formData, "reviewId"), reply: text(formData, "reply") });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid reply." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("talent_reply_to_review", { p_review_id: parsed.data.reviewId, p_reply: parsed.data.reply });
+  if (error) {
+    console.error("replyToReview failed", error);
+    return { error: friendlyRpcError(error) };
+  }
+  revalidatePath("/studio/reviews");
+  return { message: parsed.data.reply ? "Reply posted." : "Reply removed." };
+}
+
+export async function createTicket(_prev: FormState, formData: FormData): Promise<FormState> {
+  const talent = await requireTalent("/studio/help");
+  const values = { subject: text(formData, "subject"), body: text(formData, "body") };
+  const parsed = ticketSchema.safeParse(values);
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("support_tickets").insert({ user_id: talent.userId, subject: parsed.data.subject, body: parsed.data.body });
+  if (error) {
+    console.error("createTicket failed", error);
+    return { error: "We couldn't send that. Please try again.", values };
+  }
+  revalidatePath("/studio/help");
+  return { message: "Sent. Our team will review it." };
 }
