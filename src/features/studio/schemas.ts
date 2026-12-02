@@ -34,3 +34,12 @@ export const serviceSchema = z.object({
 
 export const IMAGE_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // matches the avatars bucket limit
+
+export const respondSchema = z.object({
+  bookingId: z.string().uuid(),
+  decision: z.enum(["accept", "decline"]),
+  reason: z.string().trim().max(500, "Keep the reason under 500 characters"),
+});
+
+export const VIDEO_TYPES = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" } as const;
+export const MAX_VIDEO_BYTES = 500 * 1024 * 1024; // matches the deliveries bucket limit

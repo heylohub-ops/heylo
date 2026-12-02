@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { toFieldErrors, type FormState } from "@/features/auth/schemas";
 import { createClient } from "@/lib/supabase/server";
-import { IMAGE_TYPES, MAX_IMAGE_BYTES, profileSchema, serviceSchema } from "./schemas";
+import { z } from "zod";
+import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, VIDEO_TYPES, profileSchema, respondSchema, serviceSchema } from "./schemas";
 import { buildChecklist, getMyServices, requireTalent } from "./queries";
 
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "");
@@ -154,4 +155,85 @@ export async function setAvailability(_prev: FormState, formData: FormData): Pro
 
   revalidatePath("/studio", "layout");
   return { message: accepting ? "You're accepting requests." : "Requests paused." };
+}
+
+// ---------------------------------------------------------------------------
+// Requests & deliveries. Writes go through SECURITY DEFINER functions (see the
+// 20261202000000 migration) that check ownership and state in SQL.
+// ---------------------------------------------------------------------------
+
+/** Postgres errors raised by those functions carry a user-safe message. */
+function friendlyRpcError(error: { code?: string; message: string }) {
+  if (error.code === "P0002" || error.code === "23514" || error.code === "22023") return error.message;
+  return "Something went wrong. Please try again.";
+}
+
+export async function respondToBooking(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireTalent("/studio/requests");
+
+  const parsed = respondSchema.safeParse({
+    bookingId: text(formData, "bookingId"),
+    decision: text(formData, "decision"),
+    reason: text(formData, "reason"),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid request." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("talent_respond_to_booking", {
+    p_booking_id: parsed.data.bookingId,
+    p_accept: parsed.data.decision === "accept",
+    p_reason: parsed.data.reason || null,
+  });
+  if (error) {
+    console.error("respondToBooking failed", error);
+    return { error: friendlyRpcError(error) };
+  }
+
+  revalidatePath("/studio", "layout");
+  return { message: parsed.data.decision === "accept" ? "Accepted. Record your video and upload it." : "Request declined." };
+}
+
+type PrepareResult = { error: string } | { path: string; token: string };
+
+/** Step 1 of a delivery: validate, then hand the browser a one-time token to upload straight to storage. */
+export async function prepareDelivery(bookingId: string, mimeType: string, sizeBytes: number): Promise<PrepareResult> {
+  await requireTalent("/studio/deliveries");
+  if (!z.string().uuid().safeParse(bookingId).success) return { error: "Invalid request." };
+  const ext = VIDEO_TYPES[mimeType as keyof typeof VIDEO_TYPES];
+  if (!ext) return { error: "Use an MP4, MOV or WebM video." };
+  if (!(sizeBytes > 0) || sizeBytes > MAX_VIDEO_BYTES) return { error: "Video must be 500 MB or smaller." };
+
+  const supabase = await createClient();
+  const path = `${bookingId}/${crypto.randomUUID()}.${ext}`;
+  // The storage policy only allows this for the creator's own bookings that are waiting for a video.
+  const { data, error } = await supabase.storage.from("deliveries").createSignedUploadUrl(path);
+  if (error || !data) {
+    console.error("prepareDelivery failed", error);
+    return { error: "You can't upload a video for this request right now." };
+  }
+  return { path, token: data.token };
+}
+
+/** Step 2: after the browser finished uploading, confirm the file exists and mark the booking delivered. */
+export async function completeDelivery(bookingId: string, path: string, mimeType: string, sizeBytes: number): Promise<FormState> {
+  await requireTalent("/studio/deliveries");
+  if (!z.string().uuid().safeParse(bookingId).success || !path.startsWith(`${bookingId}/`)) return { error: "Invalid request." };
+
+  const supabase = await createClient();
+  const { data: exists } = await supabase.storage.from("deliveries").exists(path);
+  if (!exists) return { error: "The upload didn't finish. Please try again." };
+
+  const { error } = await supabase.rpc("talent_deliver_booking", {
+    p_booking_id: bookingId,
+    p_storage_path: path,
+    p_mime_type: mimeType,
+    p_size_bytes: sizeBytes,
+  });
+  if (error) {
+    console.error("completeDelivery failed", error);
+    return { error: friendlyRpcError(error) };
+  }
+
+  revalidatePath("/studio", "layout");
+  return { message: "Delivered! The fan can now watch it." };
 }

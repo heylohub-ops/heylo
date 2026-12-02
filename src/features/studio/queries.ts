@@ -161,7 +161,7 @@ export async function getStudioStats(talentId: string) {
 
   const [newRequests, inProgress, earnings] = await Promise.all([
     supabase.from("bookings").select("*", { count: "exact", head: true }).eq("talent_id", talentId).eq("status", "paid"),
-    supabase.from("bookings").select("*", { count: "exact", head: true }).eq("talent_id", talentId).eq("status", "accepted"),
+    supabase.from("bookings").select("*", { count: "exact", head: true }).eq("talent_id", talentId).in("status", ["accepted", "in_progress"]),
     supabase
       .from("ledger_entries")
       .select("amount_pkr")
@@ -174,4 +174,139 @@ export async function getStudioStats(talentId: string) {
   }
   const monthEarningsPkr = ((earnings.data ?? []) as { amount_pkr: number }[]).reduce((sum, e) => sum + e.amount_pkr, 0);
   return { newRequests: newRequests.count ?? 0, inProgress: inProgress.count ?? 0, monthEarningsPkr };
+}
+
+// ---------------------------------------------------------------------------
+// Requests & deliveries
+// ---------------------------------------------------------------------------
+
+export type BookingStatus =
+  | "pending_payment" | "paid" | "accepted" | "in_progress" | "delivered" | "completed"
+  | "declined" | "expired" | "cancelled" | "refunded" | "disputed";
+
+export const REQUEST_TABS = {
+  new: { label: "New", statuses: ["paid"] },
+  active: { label: "To deliver", statuses: ["accepted", "in_progress"] },
+  done: { label: "Delivered", statuses: ["delivered", "completed", "disputed"] },
+  closed: { label: "Closed", statuses: ["declined", "expired", "cancelled", "refunded"] },
+} as const satisfies Record<string, { label: string; statuses: readonly BookingStatus[] }>;
+export type RequestTab = keyof typeof REQUEST_TABS;
+
+export type StudioBooking = {
+  id: string;
+  refCode: string;
+  status: BookingStatus;
+  isUrgent: boolean;
+  serviceTitle: string;
+  recipientName: string;
+  fromName: string | null;
+  occasion: string;
+  occasionLabel: string;
+  instructions: string;
+  isGift: boolean;
+  allowPublicShare: boolean;
+  earningsPkr: number;
+  dueAt: string | null;
+  paidAt: string | null;
+  deliveredAt: string | null;
+  declineReason: string | null;
+  createdAt: string;
+  video: { path: string; url: string | null } | null;
+};
+
+type BookingRow = {
+  id: string;
+  ref_code: string;
+  status: BookingStatus;
+  is_urgent: boolean;
+  service_title: string;
+  recipient_name: string;
+  from_name: string | null;
+  occasion: string;
+  instructions: string;
+  is_gift: boolean;
+  allow_public_share: boolean;
+  talent_earnings_pkr: number;
+  due_at: string | null;
+  paid_at: string | null;
+  delivered_at: string | null;
+  decline_reason: string | null;
+  created_at: string;
+  occasions: { label: string } | null;
+  deliveries: { storage_path: string; is_current: boolean }[];
+};
+
+const SIGNED_URL_SECONDS = 60 * 60;
+
+/** The creator's bookings in the given statuses. Most urgent deadline first for open work. */
+export async function getMyBookings(
+  talentId: string,
+  statuses: readonly BookingStatus[],
+  { withVideos = false }: { withVideos?: boolean } = {},
+): Promise<StudioBooking[]> {
+  const supabase = await createClient();
+  const open = statuses.some((s) => s === "paid" || s === "accepted" || s === "in_progress");
+  const { data, error } = await supabase
+    .from("bookings")
+    .select(
+      "id, ref_code, status, is_urgent, service_title, recipient_name, from_name, occasion, instructions, is_gift, allow_public_share, talent_earnings_pkr, due_at, paid_at, delivered_at, decline_reason, created_at, occasions(label), deliveries(storage_path, is_current)",
+    )
+    .eq("talent_id", talentId)
+    .in("status", [...statuses])
+    .order(open ? "due_at" : "created_at", { ascending: open, nullsFirst: false })
+    .limit(100);
+  if (error) {
+    console.error("getMyBookings failed", error);
+    throw new Error(`Couldn't load your requests: ${error.message}`);
+  }
+
+  const rows = (data ?? []) as unknown as BookingRow[];
+  return Promise.all(
+    rows.map(async (r) => {
+      const current = r.deliveries.find((d) => d.is_current);
+      let video: StudioBooking["video"] = null;
+      if (current) {
+        let url: string | null = null;
+        if (withVideos) {
+          const signed = await supabase.storage.from("deliveries").createSignedUrl(current.storage_path, SIGNED_URL_SECONDS);
+          if (signed.error) console.error("createSignedUrl failed", signed.error);
+          url = signed.data?.signedUrl ?? null;
+        }
+        video = { path: current.storage_path, url };
+      }
+      return {
+        id: r.id,
+        refCode: r.ref_code,
+        status: r.status,
+        isUrgent: r.is_urgent,
+        serviceTitle: r.service_title,
+        recipientName: r.recipient_name,
+        fromName: r.from_name,
+        occasion: r.occasion,
+        occasionLabel: r.occasions?.label ?? r.occasion,
+        instructions: r.instructions,
+        isGift: r.is_gift,
+        allowPublicShare: r.allow_public_share,
+        earningsPkr: r.talent_earnings_pkr,
+        dueAt: r.due_at,
+        paidAt: r.paid_at,
+        deliveredAt: r.delivered_at,
+        declineReason: r.decline_reason,
+        createdAt: r.created_at,
+        video,
+      };
+    }),
+  );
+}
+
+export async function getRequestCounts(talentId: string): Promise<Record<RequestTab, number>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("bookings").select("status").eq("talent_id", talentId);
+  if (error) console.error("getRequestCounts failed", error);
+  const counts = { new: 0, active: 0, done: 0, closed: 0 } as Record<RequestTab, number>;
+  for (const row of (data ?? []) as { status: BookingStatus }[]) {
+    const tab = (Object.keys(REQUEST_TABS) as RequestTab[]).find((t) => (REQUEST_TABS[t].statuses as readonly string[]).includes(row.status));
+    if (tab) counts[tab] += 1;
+  }
+  return counts;
 }
