@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { toFieldErrors, type FormState } from "@/features/auth/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { z } from "zod";
-import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, VIDEO_TYPES, profileSchema, respondSchema, serviceSchema } from "./schemas";
+import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, VIDEO_TYPES, payoutAccountSchema, payoutRequestSchema, profileSchema, respondSchema, serviceSchema } from "./schemas";
 import { buildChecklist, getMyServices, requireTalent } from "./queries";
 
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "");
@@ -164,7 +164,7 @@ export async function setAvailability(_prev: FormState, formData: FormData): Pro
 
 /** Postgres errors raised by those functions carry a user-safe message. */
 function friendlyRpcError(error: { code?: string; message: string }) {
-  if (error.code === "P0002" || error.code === "23514" || error.code === "22023") return error.message;
+  if (["P0002", "23514", "22023", "42501"].includes(error.code ?? "")) return error.message;
   return "Something went wrong. Please try again.";
 }
 
@@ -236,4 +236,58 @@ export async function completeDelivery(bookingId: string, path: string, mimeType
 
   revalidatePath("/studio", "layout");
   return { message: "Delivered! The fan can now watch it." };
+}
+
+// ---------------------------------------------------------------------------
+// Earnings & payouts
+// ---------------------------------------------------------------------------
+
+export async function savePayoutAccount(_prev: FormState, formData: FormData): Promise<FormState> {
+  const talent = await requireTalent("/studio/earnings");
+
+  const values = {
+    method: text(formData, "method"),
+    accountTitle: text(formData, "accountTitle"),
+    accountNumber: text(formData, "accountNumber"),
+    bankName: text(formData, "bankName"),
+  };
+  const parsed = payoutAccountSchema.safeParse(values);
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("payout_accounts").upsert(
+    {
+      talent_id: talent.id,
+      method: parsed.data.method,
+      account_title: parsed.data.accountTitle,
+      account_number: parsed.data.accountNumber,
+      bank_name: parsed.data.method === "bank_transfer" ? parsed.data.bankName : null,
+    },
+    { onConflict: "talent_id" },
+  );
+  if (error) {
+    console.error("savePayoutAccount failed", error);
+    return { error: "We couldn't save your payout details. Please try again.", values };
+  }
+
+  revalidatePath("/studio/earnings");
+  return { message: "Payout details saved." };
+}
+
+export async function requestPayout(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireTalent("/studio/earnings");
+
+  const values = { amount: text(formData, "amount") };
+  const parsed = payoutRequestSchema.safeParse(values);
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("talent_request_payout", { p_amount_pkr: parsed.data.amount });
+  if (error) {
+    console.error("requestPayout failed", error);
+    return { error: friendlyRpcError(error), values };
+  }
+
+  revalidatePath("/studio/earnings");
+  return { message: "Payout requested. We'll pay it to your account and update the status here." };
 }

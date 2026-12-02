@@ -43,3 +43,44 @@ export const respondSchema = z.object({
 
 export const VIDEO_TYPES = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" } as const;
 export const MAX_VIDEO_BYTES = 500 * 1024 * 1024; // matches the deliveries bucket limit
+
+export const PAYOUT_METHODS = {
+  jazzcash: "JazzCash",
+  easypaisa: "easypaisa",
+  raast: "Raast",
+  bank_transfer: "Bank transfer",
+} as const;
+
+const MOBILE = /^03\d{9}$/; // 03XXXXXXXXX
+const IBAN = /^PK\d{2}[A-Z]{4}\d{16}$/; // PK + 2 check digits + 4-letter bank code + 16 digits
+
+export const payoutAccountSchema = z
+  .object({
+    method: z.enum(["jazzcash", "easypaisa", "raast", "bank_transfer"]),
+    accountTitle: z.string().trim().min(2, "Enter the account holder's name").max(80, "Name is too long"),
+    // Spaces and dashes are fine to type; we store the cleaned value.
+    accountNumber: z.string().transform((v) => v.replace(/[\s-]/g, "").toUpperCase()),
+    bankName: z.string().trim().max(80, "Bank name is too long"),
+  })
+  .superRefine((v, ctx) => {
+    const ok =
+      v.method === "bank_transfer"
+        ? IBAN.test(v.accountNumber)
+        : v.method === "raast"
+          ? MOBILE.test(v.accountNumber) || IBAN.test(v.accountNumber)
+          : MOBILE.test(v.accountNumber);
+    if (!ok) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["accountNumber"],
+        message: v.method === "bank_transfer" ? "Enter a valid IBAN, e.g. PK36SCBL0000001123456702" : v.method === "raast" ? "Enter a mobile number (03XXXXXXXXX) or an IBAN" : "Enter a mobile number like 03XXXXXXXXX",
+      });
+    }
+    if (v.method === "bank_transfer" && !v.bankName) ctx.addIssue({ code: "custom", path: ["bankName"], message: "Enter your bank's name" });
+  });
+
+export const MIN_PAYOUT_PKR = 1000; // keep in sync with talent_request_payout() in the migration
+
+export const payoutRequestSchema = z.object({
+  amount: z.coerce.number({ error: "Enter an amount" }).int("Use a whole number of rupees").min(MIN_PAYOUT_PKR, `The minimum payout is PKR ${MIN_PAYOUT_PKR.toLocaleString("en-PK")}`),
+});

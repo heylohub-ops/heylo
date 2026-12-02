@@ -310,3 +310,84 @@ export async function getRequestCounts(talentId: string): Promise<Record<Request
   }
   return counts;
 }
+
+// ---------------------------------------------------------------------------
+// Earnings & payouts
+// ---------------------------------------------------------------------------
+
+export type PayoutMethod = "jazzcash" | "easypaisa" | "raast" | "bank_transfer";
+
+export type PayoutAccount = { method: PayoutMethod; accountTitle: string; accountNumber: string; bankName: string | null };
+
+export type LedgerRow = { id: number; type: "earning" | "reversal" | "payout" | "adjustment"; amountPkr: number; description: string | null; createdAt: string };
+
+export type PayoutRow = {
+  id: string;
+  amountPkr: number;
+  status: "pending" | "processing" | "paid" | "failed" | "cancelled";
+  method: string | null;
+  destination: string | null;
+  reference: string | null;
+  createdAt: string;
+  paidAt: string | null;
+};
+
+export type EarningsData = {
+  balancePkr: number; // ledger balance: earned minus paid out
+  requestedPkr: number; // payouts requested/processing, not yet paid
+  availablePkr: number; // balance - requested
+  awaitingPkr: number; // earnings on bookings not completed yet
+  lifetimeEarnedPkr: number;
+  paidOutPkr: number;
+  account: PayoutAccount | null;
+  ledger: LedgerRow[];
+  payouts: PayoutRow[];
+};
+
+export async function getEarnings(talentId: string): Promise<EarningsData> {
+  const supabase = await createClient();
+  const [ledger, payouts, open, account] = await Promise.all([
+    supabase.from("ledger_entries").select("id, entry_type, amount_pkr, description, created_at").eq("talent_id", talentId).order("created_at", { ascending: false }).order("id", { ascending: false }),
+    supabase.from("payouts").select("id, amount_pkr, status, method, destination, reference, created_at, paid_at").eq("talent_id", talentId).order("created_at", { ascending: false }).limit(50),
+    supabase.from("bookings").select("talent_earnings_pkr").eq("talent_id", talentId).in("status", ["accepted", "in_progress", "delivered", "disputed"]),
+    supabase.from("payout_accounts").select("method, account_title, account_number, bank_name").eq("talent_id", talentId).maybeSingle(),
+  ]);
+  for (const [name, r] of Object.entries({ ledger, payouts, open, account })) {
+    if (r.error) console.error(`getEarnings: ${name} failed`, r.error);
+  }
+
+  const ledgerRows = ((ledger.data ?? []) as { id: number; entry_type: LedgerRow["type"]; amount_pkr: number; description: string | null; created_at: string }[]).map<LedgerRow>((e) => ({
+    id: e.id,
+    type: e.entry_type,
+    amountPkr: e.amount_pkr,
+    description: e.description,
+    createdAt: e.created_at,
+  }));
+  const payoutRows = ((payouts.data ?? []) as { id: string; amount_pkr: number; status: PayoutRow["status"]; method: string | null; destination: string | null; reference: string | null; created_at: string; paid_at: string | null }[]).map<PayoutRow>((p) => ({
+    id: p.id,
+    amountPkr: p.amount_pkr,
+    status: p.status,
+    method: p.method,
+    destination: p.destination,
+    reference: p.reference,
+    createdAt: p.created_at,
+    paidAt: p.paid_at,
+  }));
+
+  const sum = (rows: LedgerRow[], types: LedgerRow["type"][]) => rows.filter((r) => types.includes(r.type)).reduce((a, r) => a + r.amountPkr, 0);
+  const balancePkr = ledgerRows.reduce((a, r) => a + r.amountPkr, 0);
+  const requestedPkr = payoutRows.filter((p) => p.status === "pending" || p.status === "processing").reduce((a, p) => a + p.amountPkr, 0);
+  const a = account.data as { method: PayoutMethod; account_title: string; account_number: string; bank_name: string | null } | null;
+
+  return {
+    balancePkr,
+    requestedPkr,
+    availablePkr: Math.max(0, balancePkr - requestedPkr),
+    awaitingPkr: ((open.data ?? []) as { talent_earnings_pkr: number }[]).reduce((s, b) => s + b.talent_earnings_pkr, 0),
+    lifetimeEarnedPkr: sum(ledgerRows, ["earning", "reversal"]),
+    paidOutPkr: -sum(ledgerRows, ["payout"]),
+    account: a ? { method: a.method, accountTitle: a.account_title, accountNumber: a.account_number, bankName: a.bank_name } : null,
+    ledger: ledgerRows.slice(0, 50),
+    payouts: payoutRows,
+  };
+}
