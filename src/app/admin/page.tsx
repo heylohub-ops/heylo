@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { formatPKR } from "@/lib/utils";
-import { PageTitle, Panel } from "@/features/admin/components/admin-ui";
+import { PageTitle, Panel, StatTile } from "@/components/shared/dashboard-ui";
 import { CreatorApplicationCard } from "@/features/admin/components/creator-application-card";
 import { SignupsChart } from "@/features/admin/components/signups-chart";
 import { getOverviewStats, getTalents } from "@/features/admin/queries";
@@ -59,36 +59,5 @@ export default async function AdminOverviewPage() {
         <SignupsChart data={stats.signupsByDay} />
       </Panel>
     </>
-  );
-}
-
-function StatTile({
-  label,
-  value,
-  note,
-  href,
-  highlight,
-}: {
-  label: string;
-  value: number | string;
-  note: string;
-  href?: string;
-  highlight?: boolean;
-}) {
-  const body = (
-    <>
-      <p className="text-sm text-muted">{label}</p>
-      <p className="mt-2 text-3xl font-extrabold tracking-tight text-fg tabular-nums">{value}</p>
-      <p className="mt-1 text-xs text-muted">{note}</p>
-    </>
-  );
-  const className =
-    "block rounded-xl border bg-surface p-5 transition " + (highlight ? "border-brand/60" : "border-border");
-  return href ? (
-    <Link href={href} className={`${className} hover:border-brand`}>
-      {body}
-    </Link>
-  ) : (
-    <div className={className}>{body}</div>
   );
 }
