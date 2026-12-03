@@ -72,6 +72,99 @@ body {
   color: transparent;
 }
 
+/* Long-form legal pages. Hand-rolled because no typography plugin is installed. */
+.legal-prose {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.75;
+}
+
+.legal-prose > section + section {
+  margin-top: 2.5rem;
+  border-top: 1px solid var(--border);
+  padding-top: 2.5rem;
+}
+
+.legal-prose h2 {
+  color: var(--fg);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+}
+
+.legal-prose h3 {
+  margin-top: 1.4rem;
+  color: var(--fg);
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.legal-prose p {
+  margin-top: 0.8rem;
+}
+
+.legal-prose ul,
+.legal-prose ol {
+  margin-top: 0.8rem;
+  display: grid;
+  gap: 0.45rem;
+  padding-left: 1.25rem;
+}
+
+.legal-prose ul {
+  list-style: disc;
+}
+
+.legal-prose ol {
+  list-style: decimal;
+}
+
+.legal-prose li {
+  padding-left: 0.15rem;
+}
+
+.legal-prose li::marker {
+  color: var(--brand);
+}
+
+.legal-prose a {
+  color: var(--brand);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.legal-prose a:hover {
+  color: var(--brand-strong);
+}
+
+.legal-prose strong {
+  color: var(--fg);
+  font-weight: 650;
+}
+
+.legal-prose table {
+  margin-top: 1rem;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.legal-prose th,
+.legal-prose td {
+  border: 1px solid var(--border);
+  padding: 0.55rem 0.7rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.legal-prose th {
+  background: var(--surface-2);
+  color: var(--fg);
+  font-weight: 650;
+}
+
 /* Hide scrollbars on horizontal carousels */
 .no-scrollbar {
   scrollbar-width: none;

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AuthCard, AuthFormsSkeleton } from "@/features/auth/components/auth-card";
+import { AuthLegalNote } from "@/features/auth/components/auth-legal-note";
 import { SignInOptions } from "@/features/auth/components/sign-in-options";
 import { safeNext } from "@/features/auth/redirect";
 
@@ -13,12 +14,15 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
       title="Welcome back"
       subtitle="Log in to book stars and track your videos."
       footer={
-        <p>
-          New to HEYLO?{" "}
-          <Link href="/signup" className="font-semibold text-brand hover:underline">
-            Create an account
-          </Link>
-        </p>
+        <>
+          <p>
+            New to HEYLO?{" "}
+            <Link href="/signup" className="font-semibold text-brand hover:underline">
+              Create an account
+            </Link>
+          </p>
+          <AuthLegalNote mode="login" />
+        </>
       }
     >
       {/* searchParams is request data, so only this part waits; the card is in the static shell. */}

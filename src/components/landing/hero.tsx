@@ -3,6 +3,10 @@ import { Container } from "@/components/shared/container";
 import { talents } from "@/data/mock";
 import { RingCarousel } from "./hero/ring-carousel";
 
+// The ring's spacing, radius and card sizes are tuned for ten cards, so the
+// hero rotates through a curated slice rather than the full catalogue.
+const featuredTalents = talents.slice(0, 10);
+
 export function Hero() {
   return (
     <section aria-labelledby="hero-title" className="relative isolate overflow-hidden">
@@ -59,7 +63,7 @@ export function Hero() {
 
         {/* 3D ring carousel */}
         <div className="min-w-0">
-          <RingCarousel talents={talents} />
+          <RingCarousel talents={featuredTalents} />
         </div>
       </Container>
     </section>

@@ -13,9 +13,9 @@ export function TalentCta() {
               id="talent-cta-title"
               className="text-3xl font-extrabold tracking-tight text-fg sm:text-5xl"
             >
-              You bring the star power.
+              Make their day, the
               <br />
-              We bring you closer.
+              <span className="text-gradient">HEYLO </span>way!
             </h2>
             <p className="mt-3 text-sm text-muted sm:text-base">
               A few minutes of your time can become someone&apos;s favorite memory.

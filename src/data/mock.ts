@@ -71,6 +71,23 @@ export const talents: Talent[] = [
   { id: "t8", slug: "usman-tariq", name: "Usman Tariq", category: "sports", categoryLabel: "Sports stars", avatarUrl: avatar(60), price: 20000, rating: 4.9, reviewCount: 41, deliveryHours: 96, verified: true, urgentAvailable: false },
   { id: "t9", slug: "ayesha-malik", name: "Ayesha Malik", category: "singers", categoryLabel: "Singers", avatarUrl: avatar(49), price: 14000, rating: 4.8, reviewCount: 129, deliveryHours: 48, verified: true, urgentAvailable: true },
   { id: "t10", slug: "bilal-hassan", name: "Bilal Hassan", category: "creators", categoryLabel: "Creators", avatarUrl: avatar(68), price: 6500, rating: 4.7, reviewCount: 310, deliveryHours: 24, verified: true, urgentAvailable: true },
+
+  // Extra demo stars so every category page has a full shelf of faces.
+  { id: "t11", slug: "maya-siddiqui", name: "Maya Siddiqui", category: "actors", categoryLabel: "Actors", avatarUrl: avatar(13), price: 22000, rating: 4.8, reviewCount: 152, deliveryHours: 48, verified: true, urgentAvailable: true },
+  { id: "t12", slug: "danish-raza", name: "Danish Raza", category: "actors", categoryLabel: "Actors", avatarUrl: avatar(16), price: 17500, rating: 4.7, reviewCount: 88, deliveryHours: 72, verified: true, urgentAvailable: false },
+  { id: "t13", slug: "iqra-shah", name: "Iqra Shah", category: "creators", categoryLabel: "Creators", avatarUrl: avatar(25), price: 7500, rating: 4.8, reviewCount: 264, deliveryHours: 24, verified: true, urgentAvailable: true },
+  { id: "t14", slug: "omar-javed", name: "Omar Javed", category: "creators", categoryLabel: "Creators", avatarUrl: avatar(66), price: 9000, rating: 4.6, reviewCount: 119, deliveryHours: 48, verified: true, urgentAvailable: false },
+  { id: "t15", slug: "nida-farooq", name: "Nida Farooq", category: "singers", categoryLabel: "Singers", avatarUrl: avatar(31), price: 16000, rating: 4.9, reviewCount: 203, deliveryHours: 48, verified: true, urgentAvailable: true },
+  { id: "t16", slug: "ali-hamza", name: "Ali Hamza", category: "singers", categoryLabel: "Singers", avatarUrl: avatar(58), price: 12500, rating: 4.7, reviewCount: 74, deliveryHours: 72, verified: true, urgentAvailable: false },
+  { id: "t17", slug: "babar-sultan", name: "Babar Sultan", category: "cricketers", categoryLabel: "Cricketers", avatarUrl: avatar(51), price: 28000, rating: 4.9, reviewCount: 112, deliveryHours: 96, verified: true, urgentAvailable: false },
+  { id: "t18", slug: "sana-mirza", name: "Sana Mirza", category: "cricketers", categoryLabel: "Cricketers", avatarUrl: avatar(41), price: 24000, rating: 4.8, reviewCount: 67, deliveryHours: 72, verified: true, urgentAvailable: true },
+  { id: "t19", slug: "haris-nawaz", name: "Haris Nawaz", category: "cricketers", categoryLabel: "Cricketers", avatarUrl: avatar(55), price: 21000, rating: 4.6, reviewCount: 49, deliveryHours: 96, verified: false, urgentAvailable: false },
+  { id: "t20", slug: "zain-abbas", name: "Zain Abbas", category: "comedians", categoryLabel: "Comedians", avatarUrl: avatar(61), price: 10500, rating: 4.8, reviewCount: 187, deliveryHours: 48, verified: true, urgentAvailable: true },
+  { id: "t21", slug: "mariam-q", name: "Mariam Q.", category: "comedians", categoryLabel: "Comedians", avatarUrl: avatar(43), price: 8500, rating: 4.6, reviewCount: 95, deliveryHours: 24, verified: true, urgentAvailable: true },
+  { id: "t22", slug: "kamran-akhtar", name: "Kamran Akhtar", category: "sports", categoryLabel: "Sports stars", avatarUrl: avatar(52), price: 23000, rating: 4.8, reviewCount: 58, deliveryHours: 72, verified: true, urgentAvailable: false },
+  { id: "t23", slug: "sara-baig", name: "Sara Baig", category: "sports", categoryLabel: "Sports stars", avatarUrl: avatar(26), price: 19500, rating: 4.7, reviewCount: 36, deliveryHours: 48, verified: true, urgentAvailable: true },
+  { id: "t24", slug: "adeel-rizvi", name: "Adeel Rizvi", category: "hosts", categoryLabel: "Hosts", avatarUrl: avatar(64), price: 13000, rating: 4.8, reviewCount: 141, deliveryHours: 48, verified: true, urgentAvailable: true },
+  { id: "t25", slug: "farah-nadeem", name: "Farah Nadeem", category: "hosts", categoryLabel: "Hosts", avatarUrl: avatar(48), price: 10000, rating: 4.7, reviewCount: 79, deliveryHours: 72, verified: true, urgentAvailable: false },
 ];
 
 export const topTen = talents; // ranked order for the spotlight section

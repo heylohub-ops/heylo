@@ -5,8 +5,9 @@ export const siteConfig = {
     "Personalised video messages from the stars you love. Birthdays, celebrations, pep talks and more.",
   currency: "PKR",
   nav: [
-    { label: "Explore stars", href: "#spotlight" },
-    { label: "How it works", href: "#how-it-works" },
+    { label: "Categories", href: "/categories" },
+    { label: "Explore stars", href: "/#spotlight" },
+    { label: "How it works", href: "/#how-it-works" },
     { label: "For business", href: "#" },
   ],
   paymentMethods: ["Visa", "Mastercard", "Bank transfer"],

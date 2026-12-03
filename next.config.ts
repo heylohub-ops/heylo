@@ -31,6 +31,13 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    return [
+      { source: "/c", destination: "/categories", permanent: false },
+      { source: "/favourites", destination: "/saved", permanent: false },
+      { source: "/favorites", destination: "/saved", permanent: false },
+    ];
+  },
 };
 
 export default nextConfig;
