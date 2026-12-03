@@ -55,7 +55,8 @@ const columns = [
     title: "Explore",
     links: [
       { label: "Browse stars", href: "/browse" },
-      { label: "Categories", href: "/browse#categories" },
+      { label: "Categories", href: "/categories" },
+      { label: "Your favourites", href: "/saved" },
       { label: "Instant videos", href: "/browse?instant=1" },
     ],
   },

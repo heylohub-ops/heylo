@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AuthCard, AuthFormsSkeleton } from "@/features/auth/components/auth-card";
+import { AuthLegalNote } from "@/features/auth/components/auth-legal-note";
 import { SignInOptions } from "@/features/auth/components/sign-in-options";
 import { safeNext } from "@/features/auth/redirect";
 
@@ -26,6 +27,7 @@ export default function SignupPage({ searchParams }: PageProps<"/signup">) {
               Join as a creator →
             </Link>
           </p>
+          <AuthLegalNote mode="signup" />
         </>
       }
     >

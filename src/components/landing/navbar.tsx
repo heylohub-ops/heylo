@@ -88,7 +88,7 @@ export function Navbar({ account, mobileAccount }: { account?: React.ReactNode; 
               compact
               placeholder="Search for a star"
               buttonLabel="Submit search"
-              className="hidden w-full max-w-56 lg:flex xl:max-w-xs"
+              className="hidden w-full max-w-56 xl:flex xl:max-w-xs"
             />
 
             <nav aria-label="Main" className="hidden lg:block">
@@ -117,7 +117,7 @@ export function Navbar({ account, mobileAccount }: { account?: React.ReactNode; 
                 }}
                 aria-label="Open search"
                 className={cn(
-                  "grid size-9 place-items-center rounded-md text-fg/70 transition hover:bg-surface-2 hover:text-brand lg:hidden",
+                  "grid size-9 place-items-center rounded-md text-fg/70 transition hover:bg-surface-2 hover:text-brand xl:hidden",
                   focusRing,
                 )}
               >
