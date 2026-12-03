@@ -26,7 +26,7 @@ export default async function StudioOverviewPage() {
 
       <ProfileChecklist items={checklist} />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <StatTile
           label="New requests"
           value={stats.newRequests}
@@ -42,6 +42,7 @@ export default async function StudioOverviewPage() {
           highlight={stats.dueSoon > 0}
         />
         <StatTile label="Earned this month" value={formatPKR(stats.monthEarningsPkr)} note="After HEYLO's fee" href="/studio/earnings" />
+        <StatTile label="Tips collected" value={formatPKR(stats.tipsCollectedPkr)} note="100% yours from fan tips" href="/studio/earnings" />
         <StatTile
           label="Rating"
           value={talent.ratingCount ? talent.ratingAvg.toFixed(1) : "–"}
@@ -77,7 +78,7 @@ export default async function StudioOverviewPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Panel title="Availability">
-          <AvailabilityForm accepting={talent.acceptingRequests} awayUntil={talent.awayUntil} />
+          <AvailabilityForm accepting={talent.acceptingRequests} />
         </Panel>
         <Panel title="Your public page">
           <p className="text-sm text-muted">Fans find you at</p>

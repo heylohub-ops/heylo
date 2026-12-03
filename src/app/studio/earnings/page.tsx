@@ -14,10 +14,11 @@ export default async function StudioEarningsPage() {
     <>
       <PageTitle title="Earnings" subtitle="What you've earned, and getting it paid to you." />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <StatTile label="Available to withdraw" value={formatPKR(e.availablePkr)} note={e.requestedPkr ? `${formatPKR(e.requestedPkr)} already requested` : "From completed videos"} highlight={e.availablePkr > 0} />
         <StatTile label="On the way" value={formatPKR(e.awaitingPkr)} note="Accepted or delivered, not completed yet" />
         <StatTile label="Lifetime earned" value={formatPKR(e.lifetimeEarnedPkr)} note="After HEYLO's fee" />
+        <StatTile label="Tips collected" value={formatPKR(e.tipsCollectedPkr)} note="100% yours from fan tips" />
         <StatTile label="Paid out" value={formatPKR(e.paidOutPkr)} note="Sent to your account" />
       </div>
 

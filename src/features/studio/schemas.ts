@@ -55,10 +55,11 @@ export const VIDEO_TYPES = { "video/mp4": "mp4", "video/quicktime": "mov", "vide
 export const MAX_VIDEO_BYTES = 500 * 1024 * 1024; // matches the deliveries bucket limit
 
 export const PAYOUT_METHODS = {
+  bank_transfer: "Bank transfer",
   jazzcash: "JazzCash",
   easypaisa: "easypaisa",
+  nayapay: "NayaPay",
   raast: "Raast",
-  bank_transfer: "Bank transfer",
 } as const;
 
 const MOBILE = /^03\d{9}$/; // 03XXXXXXXXX
@@ -66,7 +67,7 @@ const IBAN = /^PK\d{2}[A-Z]{4}\d{16}$/; // PK + 2 check digits + 4-letter bank c
 
 export const payoutAccountSchema = z
   .object({
-    method: z.enum(["jazzcash", "easypaisa", "raast", "bank_transfer"]),
+    method: z.enum(["bank_transfer", "jazzcash", "easypaisa", "nayapay", "raast"]),
     accountTitle: z.string().trim().min(2, "Enter the account holder's name").max(80, "Name is too long"),
     // Spaces and dashes are fine to type; we store the cleaned value.
     accountNumber: z.string().transform((v) => v.replace(/[\s-]/g, "").toUpperCase()),
@@ -88,6 +89,29 @@ export const payoutAccountSchema = z
     }
     if (v.method === "bank_transfer" && !v.bankName) ctx.addIssue({ code: "custom", path: ["bankName"], message: "Enter your bank's name" });
   });
+
+export const couponSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9_-]{3,20}$/, "Use 3 to 20 letters, numbers, dashes or underscores"),
+  discountPct: whole("Discount percentage", 5, 90),
+  maxUses: z
+    .string()
+    .trim()
+    .transform((v) => (v === "" ? null : Number(v)))
+    .pipe(z.number().int("Max uses must be a whole number").min(1, "Must be at least 1").max(10000, "Keep it under 10,000").nullable()),
+  expiresAt: z
+    .string()
+    .trim()
+    .transform((v) => (v === "" ? null : v))
+    .refine((v) => {
+      if (!v) return true;
+      const d = new Date(`${v}T23:59:59+05:00`);
+      return !Number.isNaN(d.getTime()) && d.getTime() > Date.now();
+    }, "Pick a future expiry date"),
+});
 
 export const MIN_PAYOUT_PKR = 1000; // keep in sync with talent_request_payout() in the migration
 

@@ -12,7 +12,8 @@ const EMPTY: Record<RequestTab, string> = {
   new: "No new requests. When a fan books and pays, it shows up here.",
   active: "Nothing waiting for a video right now.",
   done: "No delivered videos yet.",
-  closed: "No declined or expired requests.",
+  rejected: "No rejected requests.",
+  closed: "No expired, cancelled or refunded requests.",
 };
 
 export default async function StudioRequestsPage({ searchParams }: PageProps<"/studio/requests">) {

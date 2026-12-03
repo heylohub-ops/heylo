@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/features/auth/queries";
 import { createClient } from "@/lib/supabase/server";
 import { publicFileUrl } from "@/lib/supabase/storage";
+import { PAYOUT_METHODS } from "./schemas";
 
 export type StudioTalent = {
   id: string;
@@ -160,6 +161,17 @@ export function buildChecklist(talent: StudioTalent, hasActiveService: boolean):
   ];
 }
 
+async function getTipsCollectedPkr(talentId: string): Promise<number> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("bookings")
+    .select("tip_pkr")
+    .eq("talent_id", talentId)
+    .in("status", ["delivered", "completed"]);
+  if (error) return 0; // tip_pkr column may not be migrated yet on preview databases
+  return ((data ?? []) as { tip_pkr: number | null }[]).reduce((sum, r) => sum + (r.tip_pkr ?? 0), 0);
+}
+
 /** Live-safe stats. Bookings don't exist until the fan booking flow ships, so these start at zero. */
 export async function getStudioStats(talentId: string) {
   const supabase = await createClient();
@@ -168,7 +180,7 @@ export async function getStudioStats(talentId: string) {
   startOfMonth.setHours(0, 0, 0, 0);
 
   const dueBefore = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-  const [newRequests, dueSoon, earnings] = await Promise.all([
+  const [newRequests, dueSoon, earnings, tipsCollectedPkr] = await Promise.all([
     supabase.from("bookings").select("*", { count: "exact", head: true }).eq("talent_id", talentId).eq("status", "paid"),
     supabase.from("bookings").select("*", { count: "exact", head: true }).eq("talent_id", talentId).in("status", ["accepted", "in_progress"]).lte("due_at", dueBefore),
     supabase
@@ -177,12 +189,13 @@ export async function getStudioStats(talentId: string) {
       .eq("talent_id", talentId)
       .in("entry_type", ["earning", "reversal"])
       .gte("created_at", startOfMonth.toISOString()),
+    getTipsCollectedPkr(talentId),
   ]);
   for (const [name, r] of Object.entries({ newRequests, dueSoon, earnings })) {
     if (r.error) console.error(`getStudioStats: ${name} failed`, r.error);
   }
   const monthEarningsPkr = ((earnings.data ?? []) as { amount_pkr: number }[]).reduce((sum, e) => sum + e.amount_pkr, 0);
-  return { newRequests: newRequests.count ?? 0, dueSoon: dueSoon.count ?? 0, monthEarningsPkr };
+  return { newRequests: newRequests.count ?? 0, dueSoon: dueSoon.count ?? 0, monthEarningsPkr, tipsCollectedPkr };
 }
 
 // ---------------------------------------------------------------------------
@@ -197,7 +210,8 @@ export const REQUEST_TABS = {
   new: { label: "New", statuses: ["paid"] },
   active: { label: "To deliver", statuses: ["accepted", "in_progress"] },
   done: { label: "Delivered", statuses: ["delivered", "completed", "disputed"] },
-  closed: { label: "Closed", statuses: ["declined", "expired", "cancelled", "refunded"] },
+  rejected: { label: "Rejected", statuses: ["declined"] },
+  closed: { label: "Closed", statuses: ["expired", "cancelled", "refunded"] },
 } as const satisfies Record<string, { label: string; statuses: readonly BookingStatus[] }>;
 export type RequestTab = keyof typeof REQUEST_TABS;
 
@@ -312,7 +326,7 @@ export async function getRequestCounts(talentId: string): Promise<Record<Request
   const supabase = await createClient();
   const { data, error } = await supabase.from("bookings").select("status").eq("talent_id", talentId);
   if (error) console.error("getRequestCounts failed", error);
-  const counts = { new: 0, active: 0, done: 0, closed: 0 } as Record<RequestTab, number>;
+  const counts = { new: 0, active: 0, done: 0, rejected: 0, closed: 0 } as Record<RequestTab, number>;
   for (const row of (data ?? []) as { status: BookingStatus }[]) {
     const tab = (Object.keys(REQUEST_TABS) as RequestTab[]).find((t) => (REQUEST_TABS[t].statuses as readonly string[]).includes(row.status));
     if (tab) counts[tab] += 1;
@@ -324,7 +338,7 @@ export async function getRequestCounts(talentId: string): Promise<Record<Request
 // Earnings & payouts
 // ---------------------------------------------------------------------------
 
-export type PayoutMethod = "jazzcash" | "easypaisa" | "raast" | "bank_transfer";
+export type PayoutMethod = keyof typeof PAYOUT_METHODS;
 
 export type PayoutAccount = { method: PayoutMethod; accountTitle: string; accountNumber: string; bankName: string | null };
 
@@ -347,6 +361,7 @@ export type EarningsData = {
   availablePkr: number; // balance - requested
   awaitingPkr: number; // earnings on bookings not completed yet
   lifetimeEarnedPkr: number;
+  tipsCollectedPkr: number;
   paidOutPkr: number;
   account: PayoutAccount | null;
   ledger: LedgerRow[];
@@ -355,11 +370,12 @@ export type EarningsData = {
 
 export async function getEarnings(talentId: string): Promise<EarningsData> {
   const supabase = await createClient();
-  const [ledger, payouts, open, account] = await Promise.all([
+  const [ledger, payouts, open, account, tipsCollectedPkr] = await Promise.all([
     supabase.from("ledger_entries").select("id, entry_type, amount_pkr, description, created_at").eq("talent_id", talentId).order("created_at", { ascending: false }).order("id", { ascending: false }),
     supabase.from("payouts").select("id, amount_pkr, status, method, destination, reference, created_at, paid_at").eq("talent_id", talentId).order("created_at", { ascending: false }).limit(50),
     supabase.from("bookings").select("talent_earnings_pkr").eq("talent_id", talentId).in("status", ["accepted", "in_progress", "delivered", "disputed"]),
     supabase.from("payout_accounts").select("method, account_title, account_number, bank_name").eq("talent_id", talentId).maybeSingle(),
+    getTipsCollectedPkr(talentId),
   ]);
   for (const [name, r] of Object.entries({ ledger, payouts, open, account })) {
     if (r.error) console.error(`getEarnings: ${name} failed`, r.error);
@@ -387,6 +403,11 @@ export async function getEarnings(talentId: string): Promise<EarningsData> {
   const balancePkr = ledgerRows.reduce((a, r) => a + r.amountPkr, 0);
   const requestedPkr = payoutRows.filter((p) => p.status === "pending" || p.status === "processing").reduce((a, p) => a + p.amountPkr, 0);
   const a = account.data as { method: PayoutMethod; account_title: string; account_number: string; bank_name: string | null } | null;
+  const normalizedAccount: PayoutAccount | null = a
+    ? a.method === "raast" && a.bank_name === "NayaPay"
+      ? { method: "nayapay", accountTitle: a.account_title, accountNumber: a.account_number, bankName: null }
+      : { method: a.method, accountTitle: a.account_title, accountNumber: a.account_number, bankName: a.bank_name }
+    : null;
 
   return {
     balancePkr,
@@ -394,8 +415,9 @@ export async function getEarnings(talentId: string): Promise<EarningsData> {
     availablePkr: Math.max(0, balancePkr - requestedPkr),
     awaitingPkr: ((open.data ?? []) as { talent_earnings_pkr: number }[]).reduce((s, b) => s + b.talent_earnings_pkr, 0),
     lifetimeEarnedPkr: sum(ledgerRows, ["earning", "reversal"]),
+    tipsCollectedPkr,
     paidOutPkr: -sum(ledgerRows, ["payout"]),
-    account: a ? { method: a.method, accountTitle: a.account_title, accountNumber: a.account_number, bankName: a.bank_name } : null,
+    account: normalizedAccount,
     ledger: ledgerRows.slice(0, 50),
     payouts: payoutRows,
   };
@@ -482,4 +504,51 @@ export async function getMyTickets(userId: string): Promise<StudioTicket[]> {
     status: t.status,
     createdAt: t.created_at,
   }));
+}
+
+export type StudioCoupon = {
+  id: string;
+  code: string;
+  discountPct: number;
+  maxUses: number | null;
+  usedCount: number;
+  expiresAt: string | null;
+  active: boolean;
+  createdAt: string;
+};
+
+export async function getMyCoupons(talentId: string): Promise<StudioCoupon[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("talent_coupons")
+    .select("id, code, discount_pct, max_uses, used_count, expires_at, active, created_at")
+    .eq("talent_id", talentId)
+    .order("created_at", { ascending: false });
+
+  if (!error) {
+    return ((data ?? []) as {
+      id: string;
+      code: string;
+      discount_pct: number;
+      max_uses: number | null;
+      used_count: number;
+      expires_at: string | null;
+      active: boolean;
+      created_at: string;
+    }[]).map((c) => ({
+      id: c.id,
+      code: c.code,
+      discountPct: c.discount_pct,
+      maxUses: c.max_uses,
+      usedCount: c.used_count,
+      expiresAt: c.expires_at,
+      active: c.active,
+      createdAt: c.created_at,
+    }));
+  }
+
+  // Fallback to talents.social_links.coupons if talent_coupons table is not yet migrated.
+  const { data: talentRow } = await supabase.from("talents").select("social_links").eq("id", talentId).maybeSingle();
+  const raw = (talentRow?.social_links as { coupons?: StudioCoupon[] } | null)?.coupons;
+  return Array.isArray(raw) ? raw : [];
 }
