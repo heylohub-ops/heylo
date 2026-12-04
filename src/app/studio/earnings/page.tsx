@@ -1,7 +1,7 @@
 import { PageBanner, Panel, StatTile, formatDate } from "@/components/shared/dashboard-ui";
 import { EarningsChart } from "@/components/shared/earnings-chart";
 import { Stagger, StaggerItem } from "@/components/shared/motion-ui";
-import { Banknote, Hourglass, PiggyBank, Send, Wallet } from "lucide-react";
+import { Banknote, Heart, Hourglass, PiggyBank, Send, Wallet } from "lucide-react";
 import { cn, formatPKR } from "@/lib/utils";
 import { PayoutAccountForm, RequestPayoutForm } from "@/features/studio/components/payout-forms";
 import { getEarnings, getStudioTrends, requireTalent, type LedgerRow, type PayoutRow } from "@/features/studio/queries";
@@ -16,9 +16,9 @@ export default async function StudioEarningsPage() {
 
   return (
     <>
-      <PageBanner title="Earnings" subtitle="What you've earned, and getting it paid to you." icon={Wallet} tone="emerald" facts={[{ label: "Available", value: formatPKR(e.availablePkr) }, { label: "Paid out", value: formatPKR(e.paidOutPkr) }]} />
+      <PageBanner title="Earnings" subtitle="What you've earned, and getting it paid to you." icon={Wallet} tone="emerald" facts={[{ label: "Available", value: formatPKR(e.availablePkr) }, { label: "Tips", value: formatPKR(e.tipsCollectedPkr) }, { label: "Paid out", value: formatPKR(e.paidOutPkr) }]} />
 
-      <Stagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <Stagger className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <StaggerItem>
           <StatTile label="Available to withdraw" icon={Banknote} tone="emerald" value={e.availablePkr} prefix="PKR " note={e.requestedPkr ? `${formatPKR(e.requestedPkr)} already requested` : "From completed videos"} highlight={e.availablePkr > 0} />
         </StaggerItem>
@@ -27,6 +27,9 @@ export default async function StudioEarningsPage() {
         </StaggerItem>
         <StaggerItem>
           <StatTile label="Lifetime earned" icon={PiggyBank} tone="violet" value={e.lifetimeEarnedPkr} prefix="PKR " note="After HEYLO's fee" trend={trends.map((t) => t.earnedPkr)} />
+        </StaggerItem>
+        <StaggerItem>
+          <StatTile label="Tips collected" icon={Heart} tone="rose" value={e.tipsCollectedPkr} prefix="PKR " note="100% yours from fan tips" />
         </StaggerItem>
         <StaggerItem>
           <StatTile label="Paid out" icon={Send} tone="sky" value={e.paidOutPkr} prefix="PKR " note="Sent to your account" />
@@ -48,7 +51,7 @@ export default async function StudioEarningsPage() {
 
       <Panel title="Payouts" className="mt-6 p-0">
         {e.payouts.length === 0 ? (
-          <p className="p-5 text-sm text-muted">No payouts yet.</p>
+          <p className="px-5 pb-5 text-sm text-muted">No payouts yet.</p>
         ) : (
           <Table head={["Date", "Amount", "To", "Status", "Reference"]}>
             {e.payouts.map((p) => (
@@ -66,7 +69,7 @@ export default async function StudioEarningsPage() {
 
       <Panel title="Ledger" className="mt-6 p-0">
         {e.ledger.length === 0 ? (
-          <p className="p-5 text-sm text-muted">Nothing here yet. Earnings appear when a fan&apos;s video is completed.</p>
+          <p className="px-5 pb-5 text-sm text-muted">Nothing here yet. Earnings appear when a fan&apos;s video is completed.</p>
         ) : (
           <Table head={["Date", "Type", "Details", "Amount"]}>
             {e.ledger.map((l) => (

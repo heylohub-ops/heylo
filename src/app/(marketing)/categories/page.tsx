@@ -4,10 +4,10 @@ import { ArrowRight, BadgeCheck } from "lucide-react";
 import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { Container } from "@/components/shared/container";
 import { SearchForm } from "@/components/shared/search-form";
-import { SectionHeading } from "@/components/shared/section-heading";
 import { buttonClass } from "@/components/ui/button";
 import { catalogueStats, categoryProfiles, getCategoryStats } from "@/data/catalogue";
-import { CategoryCard } from "@/features/catalogue/components/category-card";
+import { talents } from "@/data/mock";
+import { CategoriesExplorer } from "@/features/catalogue/components/categories-explorer";
 import { CatalogueStat } from "@/features/catalogue/components/catalogue-ui";
 
 export const metadata: Metadata = {
@@ -17,6 +17,11 @@ export const metadata: Metadata = {
 };
 
 export default function CategoriesPage() {
+  const categoryItems = categoryProfiles.map((profile) => ({
+    profile,
+    stats: getCategoryStats(profile.slug),
+  }));
+
   return (
     <>
       <section className="relative overflow-hidden border-b border-border/60 bg-surface-2/40">
@@ -71,27 +76,7 @@ export default function CategoriesPage() {
 
       <section aria-labelledby="all-categories" className="py-9 sm:py-12">
         <Container>
-          <SectionHeading
-            title={<span id="all-categories">Every kind of star</span>}
-            subtitle="Start broad, then narrow it down. Save a few favourites as you go."
-            action={
-              <p className="shrink-0 text-sm text-muted">
-                <span className="font-semibold text-fg">{catalogueStats.stars}</span> stars across{" "}
-                <span className="font-semibold text-fg">{catalogueStats.categories}</span> categories
-              </p>
-            }
-          />
-
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {categoryProfiles.map((category, index) => {
-              const stats = getCategoryStats(category.slug);
-              return (
-                <li key={category.slug} className={category.featured ? "sm:col-span-2" : undefined}>
-                  <CategoryCard category={category} stats={stats} featured={category.featured} priority={index < 2} />
-                </li>
-              );
-            })}
-          </ul>
+          <CategoriesExplorer categories={categoryItems} talents={talents} />
         </Container>
       </section>
 

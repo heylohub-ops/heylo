@@ -13,7 +13,8 @@ const EMPTY: Record<RequestTab, string> = {
   new: "No new requests. When a fan books and pays, it shows up here.",
   active: "Nothing waiting for a video right now.",
   done: "No delivered videos yet.",
-  closed: "No declined or expired requests.",
+  rejected: "No rejected requests.",
+  closed: "No expired, cancelled or refunded requests.",
 };
 
 export default async function StudioRequestsPage({ searchParams }: PageProps<"/studio/requests">) {
@@ -24,7 +25,7 @@ export default async function StudioRequestsPage({ searchParams }: PageProps<"/s
 
   return (
     <>
-      <PageBanner title="Requests" subtitle="Accept the requests you want to do, then record and deliver your video." icon={Inbox} tone="rose" facts={[{ label: "New", value: counts.new }, { label: "To deliver", value: counts.active }, { label: "Delivered", value: counts.done }]} />
+      <PageBanner title="Requests" subtitle="Accept the requests you want to do, then record and deliver your video." icon={Inbox} tone="rose" facts={[{ label: "New", value: counts.new }, { label: "To deliver", value: counts.active }, { label: "Delivered", value: counts.done }, { label: "Rejected", value: counts.rejected }]} />
 
       <RequestTabs
         active={tab}

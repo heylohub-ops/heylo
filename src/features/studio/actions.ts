@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { toFieldErrors, type FormState } from "@/features/auth/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { z } from "zod";
-import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_SAMPLES, MAX_SAMPLE_BYTES, MAX_VIDEO_BYTES, SAMPLE_TYPES, VIDEO_TYPES, payoutAccountSchema, payoutRequestSchema, profileSchema, replySchema, respondSchema, serviceSchema, ticketSchema } from "./schemas";
-import { buildChecklist, getMyServices, requireTalent } from "./queries";
+import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_SAMPLES, MAX_SAMPLE_BYTES, MAX_VIDEO_BYTES, SAMPLE_TYPES, VIDEO_TYPES, couponSchema, payoutAccountSchema, payoutRequestSchema, profileSchema, replySchema, respondSchema, serviceSchema, ticketSchema } from "./schemas";
+import { buildChecklist, getMyServices, requireTalent, type StudioCoupon } from "./queries";
 
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "");
 
@@ -49,11 +49,17 @@ export async function updateProfile(_prev: FormState, formData: FormData): Promi
   const { data: validCategories } = await supabase.from("categories").select("id").in("id", wanted).eq("active", true);
   if ((validCategories ?? []).length !== wanted.length) return { fieldErrors: { categoryId: "Pick a valid category" }, values };
 
+  const { data: existingTalent } = await supabase.from("talents").select("social_links").eq("id", talent.id).maybeSingle();
+  const existingCoupons = (existingTalent?.social_links as { coupons?: unknown } | null)?.coupons;
+
   const update: Record<string, unknown> = {
     display_name: displayName,
     headline: headline || null,
     bio: bio || null,
-    social_links: Object.fromEntries(Object.entries({ primary: socialUrl, instagram, youtube, tiktok }).filter(([, v]) => v)),
+    social_links: {
+      ...Object.fromEntries(Object.entries({ primary: socialUrl, instagram, youtube, tiktok }).filter(([, v]) => v)),
+      ...(Array.isArray(existingCoupons) ? { coupons: existingCoupons } : {}),
+    },
   };
 
   const oldPaths: string[] = [];
@@ -132,14 +138,6 @@ export async function saveService(_prev: FormState, formData: FormData): Promise
 export async function setAvailability(_prev: FormState, formData: FormData): Promise<FormState> {
   const talent = await requireTalent();
   const accepting = formData.get("accepting") === "true";
-  const awayRaw = text(formData, "awayUntil");
-
-  let awayUntil: string | null = null;
-  if (awayRaw) {
-    const date = new Date(`${awayRaw}T23:59:59+05:00`); // Pakistan time
-    if (Number.isNaN(date.getTime()) || date.getTime() < Date.now()) return { error: "Pick a date in the future." };
-    awayUntil = date.toISOString();
-  }
 
   if (accepting) {
     const services = await getMyServices(talent.id);
@@ -151,7 +149,7 @@ export async function setAvailability(_prev: FormState, formData: FormData): Pro
   const supabase = await createClient();
   const { error } = await supabase
     .from("talents")
-    .update({ accepting_requests: accepting, away_until: accepting ? null : awayUntil })
+    .update({ accepting_requests: accepting, away_until: null })
     .eq("id", talent.id);
   if (error) {
     console.error("setAvailability failed", error);
@@ -159,7 +157,7 @@ export async function setAvailability(_prev: FormState, formData: FormData): Pro
   }
 
   revalidatePath("/studio", "layout");
-  return { message: accepting ? "You're accepting requests." : "Requests paused." };
+  return { message: accepting ? "Status set to Active." : "Status set to Offline." };
 }
 
 // ---------------------------------------------------------------------------
@@ -260,7 +258,7 @@ export async function savePayoutAccount(_prev: FormState, formData: FormData): P
   if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
 
   const supabase = await createClient();
-  const { error } = await supabase.from("payout_accounts").upsert(
+  let { error } = await supabase.from("payout_accounts").upsert(
     {
       talent_id: talent.id,
       method: parsed.data.method,
@@ -270,6 +268,20 @@ export async function savePayoutAccount(_prev: FormState, formData: FormData): P
     },
     { onConflict: "talent_id" },
   );
+  // Fallback if the database enum/check constraint hasn't been migrated for nayapay yet.
+  if (error && parsed.data.method === "nayapay" && (error.code === "22P02" || error.code === "23514")) {
+    const fallback = await supabase.from("payout_accounts").upsert(
+      {
+        talent_id: talent.id,
+        method: "raast",
+        account_title: parsed.data.accountTitle,
+        account_number: parsed.data.accountNumber,
+        bank_name: "NayaPay",
+      },
+      { onConflict: "talent_id" },
+    );
+    error = fallback.error;
+  }
   if (error) {
     console.error("savePayoutAccount failed", error);
     return { error: "We couldn't save your payout details. Please try again.", values };
@@ -382,4 +394,118 @@ export async function createTicket(_prev: FormState, formData: FormData): Promis
   }
   revalidatePath("/studio/help");
   return { message: "Sent. Our team will review it." };
+}
+
+// ---------------------------------------------------------------------------
+// Coupon codes
+// ---------------------------------------------------------------------------
+
+const isMissingTable = (error: { code?: string } | null) =>
+  error?.code === "PGRST205" || error?.code === "42P01";
+
+async function readFallbackCoupons(talentId: string) {
+  const supabase = await createClient();
+  const { data } = await supabase.from("talents").select("social_links").eq("id", talentId).maybeSingle();
+  const links = ((data?.social_links as Record<string, unknown> | null) ?? {}) as Record<string, unknown>;
+  const coupons = Array.isArray(links.coupons) ? (links.coupons as StudioCoupon[]) : [];
+  return { links, coupons };
+}
+
+export async function createCoupon(_prev: FormState, formData: FormData): Promise<FormState> {
+  const talent = await requireTalent("/studio/services");
+
+  const values = {
+    code: text(formData, "code").toUpperCase(),
+    discountPct: text(formData, "discountPct"),
+    maxUses: text(formData, "maxUses"),
+    expiresAt: text(formData, "expiresAt"),
+  };
+  const parsed = couponSchema.safeParse(values);
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
+
+  const expiresIso = parsed.data.expiresAt ? new Date(`${parsed.data.expiresAt}T23:59:59+05:00`).toISOString() : null;
+  const supabase = await createClient();
+  const { error } = await supabase.from("talent_coupons").insert({
+    talent_id: talent.id,
+    code: parsed.data.code,
+    discount_pct: parsed.data.discountPct,
+    max_uses: parsed.data.maxUses,
+    expires_at: expiresIso,
+    active: true,
+  });
+
+  if (!error) {
+    revalidatePath("/studio/services");
+    return { message: `Coupon ${parsed.data.code} added.` };
+  }
+  if (error.code === "23505") {
+    return { fieldErrors: { code: "You already have a coupon with this code" }, values };
+  }
+  if (!isMissingTable(error)) {
+    console.error("createCoupon failed", error);
+    return { error: "We couldn't save that coupon. Please try again.", values };
+  }
+
+  const { links, coupons } = await readFallbackCoupons(talent.id);
+  if (coupons.some((c) => c.code === parsed.data.code)) {
+    return { fieldErrors: { code: "You already have a coupon with this code" }, values };
+  }
+  const nextCoupon: StudioCoupon = {
+    id: crypto.randomUUID(),
+    code: parsed.data.code,
+    discountPct: parsed.data.discountPct,
+    maxUses: parsed.data.maxUses,
+    usedCount: 0,
+    expiresAt: expiresIso,
+    active: true,
+    createdAt: new Date().toISOString(),
+  };
+  const { error: fallbackError } = await supabase
+    .from("talents")
+    .update({ social_links: { ...links, coupons: [nextCoupon, ...coupons] } })
+    .eq("id", talent.id);
+  if (fallbackError) {
+    console.error("createCoupon fallback failed", fallbackError);
+    return { error: "We couldn't save that coupon. Please try again.", values };
+  }
+
+  revalidatePath("/studio/services");
+  return { message: `Coupon ${parsed.data.code} added.` };
+}
+
+export async function toggleCoupon(formData: FormData) {
+  const talent = await requireTalent("/studio/services");
+  const id = text(formData, "couponId");
+  const nextActive = text(formData, "active") === "true";
+  if (!z.string().uuid().safeParse(id).success) return;
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("talent_coupons")
+    .update({ active: nextActive })
+    .eq("id", id)
+    .eq("talent_id", talent.id);
+
+  if (isMissingTable(error)) {
+    const { links, coupons } = await readFallbackCoupons(talent.id);
+    const updated = coupons.map((c) => (c.id === id ? { ...c, active: nextActive } : c));
+    await supabase.from("talents").update({ social_links: { ...links, coupons: updated } }).eq("id", talent.id);
+  }
+  revalidatePath("/studio/services");
+}
+
+export async function deleteCoupon(formData: FormData) {
+  const talent = await requireTalent("/studio/services");
+  const id = text(formData, "couponId");
+  if (!z.string().uuid().safeParse(id).success) return;
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("talent_coupons").delete().eq("id", id).eq("talent_id", talent.id);
+
+  if (isMissingTable(error)) {
+    const { links, coupons } = await readFallbackCoupons(talent.id);
+    const updated = coupons.filter((c) => c.id !== id);
+    await supabase.from("talents").update({ social_links: { ...links, coupons: updated } }).eq("id", talent.id);
+  }
+  revalidatePath("/studio/services");
 }

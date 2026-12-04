@@ -41,10 +41,11 @@ export function Panel({
   className?: string;
   children: React.ReactNode;
 }) {
+  const flush = Boolean(className?.split(/\s+/).includes("p-0"));
   return (
     <Spotlight as="section" className={cn("rounded-2xl border border-border bg-surface/80 p-5 shadow-sm backdrop-blur-sm", className)}>
       {(title || action) && (
-        <div className="mb-4 flex items-center justify-between gap-3">
+        <div className={cn("mb-4 flex items-center justify-between gap-3", flush && "px-5 pt-5")}>
           {title && <h2 className="text-sm font-semibold text-fg">{title}</h2>}
           {action}
         </div>

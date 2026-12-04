@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { CheckCircle2, Clock, ShieldAlert } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
 import { AuthCard, AuthFormsSkeleton } from "@/features/auth/components/auth-card";
@@ -30,6 +31,7 @@ export default function ApplyPage() {
 
 async function ApplyContent() {
   const user = await requireUser("/join/apply");
+  if (user.role === "admin") redirect("/admin");
   const [application, categories] = await Promise.all([getMyTalentApplication(user.id), getActiveCategories()]);
 
   if (application) return <ApplicationStatus application={application} email={user.email} />;

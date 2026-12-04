@@ -76,8 +76,8 @@ async function AccountNavContent({ variant }: { variant: Variant }) {
 function accountLinks(user: CurrentUser): MenuLink[] {
   const links: MenuLink[] = [{ href: "/orders", label: "My orders" }];
   if (user.role === "talent") links.push({ href: "/studio", label: "Studio" });
+  else if (user.role === "admin") links.push({ href: "/admin", label: "Admin" });
   else links.push({ href: "/join/apply", label: "Become a star" });
-  if (user.role === "admin") links.push({ href: "/admin", label: "Admin" });
   links.push({ href: "/settings", label: "Settings" });
   return links;
 }

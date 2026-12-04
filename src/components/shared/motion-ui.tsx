@@ -24,15 +24,13 @@ export function CountUp({
   const [shown, setShown] = useState(to);
 
   useEffect(() => {
-    if (!inView || reduce) {
-      setShown(to);
-      return;
-    }
+    if (!inView || reduce) return;
     const controls = animate(0, to, { duration: 0.9, ease: [0.16, 1, 0.3, 1], onUpdate: setShown });
     return () => controls.stop();
   }, [inView, reduce, to]);
 
-  const text = shown.toLocaleString("en-PK", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  const display = !inView || reduce ? to : shown;
+  const text = display.toLocaleString("en-PK", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
   return (
     <span ref={ref} className={cn("tabular-nums", className)}>
       {prefix}

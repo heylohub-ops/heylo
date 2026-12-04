@@ -12,7 +12,7 @@ export function PayoutAccountForm({ account }: { account: PayoutAccount | null }
   const [state, formAction, pending] = useActionState(savePayoutAccount, undefined);
   const errors = state?.fieldErrors ?? {};
   const values = state?.values ?? {};
-  const [method, setMethod] = useState<string>(values.method ?? account?.method ?? "jazzcash");
+  const [method, setMethod] = useState<string>(values.method ?? account?.method ?? "bank_transfer");
 
   return (
     <form action={formAction} className="grid gap-4">

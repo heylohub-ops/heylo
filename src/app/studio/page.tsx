@@ -3,7 +3,7 @@ import { Stagger, StaggerItem } from "@/components/shared/motion-ui";
 import { RequestMixDonut, RequestsBars } from "@/components/shared/overview-charts";
 import { buttonClass } from "@/components/ui/button";
 import Link from "next/link";
-import { Banknote, Clock, Inbox, Star } from "lucide-react";
+import { Banknote, Clock, Heart, Inbox, Star } from "lucide-react";
 import { cn, formatPKR } from "@/lib/utils";
 import { AvailabilityForm } from "@/features/studio/components/availability-form";
 import { StudioHero } from "@/features/studio/components/studio-hero";
@@ -38,7 +38,7 @@ export default async function StudioOverviewPage() {
 
       <ProfileChecklist items={checklist} />
 
-      <Stagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <Stagger className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <StaggerItem>
           <StatTile
             label="New requests"
@@ -73,6 +73,16 @@ export default async function StudioOverviewPage() {
         </StaggerItem>
         <StaggerItem>
           <StatTile
+            label="Tips collected"
+            icon={Heart} tone="sky"
+            value={stats.tipsCollectedPkr}
+            prefix="PKR "
+            note="100% yours from fan tips"
+            href="/studio/earnings"
+          />
+        </StaggerItem>
+        <StaggerItem>
+          <StatTile
             label="Rating"
             icon={Star} tone="violet"
             value={talent.ratingCount ? talent.ratingAvg.toFixed(1) : "–"}
@@ -89,6 +99,7 @@ export default async function StudioOverviewPage() {
               { name: "New", value: counts.new, color: "#f43f5e" },
               { name: "To deliver", value: counts.active, color: "#f59e0b" },
               { name: "Delivered", value: counts.done, color: "#10b981" },
+              { name: "Rejected", value: counts.rejected, color: "#fb7185" },
               { name: "Closed", value: counts.closed, color: "#94a3b8" },
             ]}
           />
@@ -142,7 +153,7 @@ export default async function StudioOverviewPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Panel title="Availability">
-          <AvailabilityForm accepting={talent.acceptingRequests} awayUntil={talent.awayUntil} />
+          <AvailabilityForm accepting={talent.acceptingRequests} />
         </Panel>
         <Panel title="Your public page">
           <p className="text-sm text-muted">Fans find you at</p>
