@@ -25,7 +25,7 @@ export default async function StudioRequestsPage({ searchParams }: PageProps<"/s
 
   return (
     <>
-      <PageBanner title="Requests" subtitle="Accept the requests you want to do, then record and deliver your video." icon={Inbox} tone="rose" facts={[{ label: "New", value: counts.new }, { label: "To deliver", value: counts.active }, { label: "Delivered", value: counts.done }]} />
+      <PageBanner title="Requests" subtitle="Accept the requests you want to do, then record and deliver your video." icon={Inbox} tone="rose" facts={[{ label: "New", value: counts.new }, { label: "To deliver", value: counts.active }, { label: "Delivered", value: counts.done }, { label: "Rejected", value: counts.rejected }]} />
 
       <RequestTabs
         active={tab}

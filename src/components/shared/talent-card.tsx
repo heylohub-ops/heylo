@@ -26,33 +26,38 @@ export function TalentCard({
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
         {talent.urgentAvailable && (
-          <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[10px] font-semibold text-gold backdrop-blur">
+          <span
+            className={cn(
+              "absolute inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[10px] font-semibold text-gold backdrop-blur",
+              rank !== undefined ? "bottom-3 left-2.5" : "left-2.5 top-2.5",
+            )}
+          >
             <Zap className="size-3" aria-hidden /> 1hr delivery
           </span>
         )}
-        {rank !== undefined ? (
-          <>
-            <span
-              aria-label={`Spotlight rank ${rank}`}
-              className={cn(
-                "absolute right-2.5 top-2.5 inline-flex items-center gap-0.5 rounded-full border px-2.5 py-1 text-xs font-extrabold tracking-tight shadow-lg backdrop-blur-md tabular-nums",
-                rank <= 3
-                  ? "border-gold/60 bg-slate-950/85 text-white"
-                  : "border-white/25 bg-slate-950/75 text-white",
-              )}
-            >
-              <span className={rank <= 3 ? "text-gold" : "text-brand"}>#</span>
-              {rank}
+        {rank !== undefined && (
+          <span
+            aria-label={`Spotlight rank ${rank}`}
+            className="pointer-events-none absolute left-3 top-0 z-10 inline-flex h-11 w-[34px] items-center justify-center drop-shadow-[0_6px_12px_rgba(0,0,0,0.45)] transition-transform duration-300 group-hover:translate-y-0.5"
+          >
+            <svg viewBox="0 0 36 48" fill="none" aria-hidden className="absolute inset-0 size-full">
+              <path
+                d="M0.5 0.5H35.5V47.1L18 38.6L0.5 47.1V0.5Z"
+                fill="rgba(10, 15, 28, 0.86)"
+                stroke={rank <= 3 ? "rgba(251, 191, 36, 0.6)" : "rgba(255, 255, 255, 0.22)"}
+                strokeWidth="1"
+              />
+              <rect x="0" y="0" width="36" height="3.5" fill={rank <= 3 ? "#f59e0b" : "#3b82f6"} />
+            </svg>
+            <span className="relative z-10 flex items-baseline gap-[1px] pb-1.5 leading-none text-white tabular-nums">
+              <span className={cn("text-[10px] font-bold", rank <= 3 ? "text-amber-400" : "text-sky-400")}>#</span>
+              <span className="text-[15px] font-black tracking-tight">{rank}</span>
             </span>
-            <span className="absolute bottom-3 left-3 grid size-8 place-items-center rounded-full bg-black/50 text-white backdrop-blur">
-              <Heart className="size-4" aria-hidden />
-            </span>
-          </>
-        ) : (
-          <span className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-black/50 text-white backdrop-blur">
-            <Heart className="size-4" aria-hidden />
           </span>
         )}
+        <span className="absolute right-2.5 top-2.5 grid size-8 place-items-center rounded-full bg-black/50 text-white backdrop-blur">
+          <Heart className="size-4" aria-hidden />
+        </span>
         <span className="absolute bottom-3 right-3 grid size-9 place-items-center rounded-full bg-white/90 text-black transition group-hover:bg-brand group-hover:text-white dark:group-hover:text-slate-950">
           <Play className="size-4 fill-current" aria-hidden />
         </span>

@@ -16,7 +16,7 @@ export default async function StudioEarningsPage() {
 
   return (
     <>
-      <PageBanner title="Earnings" subtitle="What you've earned, and getting it paid to you." icon={Wallet} tone="emerald" facts={[{ label: "Available", value: formatPKR(e.availablePkr) }, { label: "Paid out", value: formatPKR(e.paidOutPkr) }]} />
+      <PageBanner title="Earnings" subtitle="What you've earned, and getting it paid to you." icon={Wallet} tone="emerald" facts={[{ label: "Available", value: formatPKR(e.availablePkr) }, { label: "Tips", value: formatPKR(e.tipsCollectedPkr) }, { label: "Paid out", value: formatPKR(e.paidOutPkr) }]} />
 
       <Stagger className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <StaggerItem>
@@ -51,7 +51,7 @@ export default async function StudioEarningsPage() {
 
       <Panel title="Payouts" className="mt-6 p-0">
         {e.payouts.length === 0 ? (
-          <p className="p-5 text-sm text-muted">No payouts yet.</p>
+          <p className="px-5 pb-5 text-sm text-muted">No payouts yet.</p>
         ) : (
           <Table head={["Date", "Amount", "To", "Status", "Reference"]}>
             {e.payouts.map((p) => (
@@ -69,7 +69,7 @@ export default async function StudioEarningsPage() {
 
       <Panel title="Ledger" className="mt-6 p-0">
         {e.ledger.length === 0 ? (
-          <p className="p-5 text-sm text-muted">Nothing here yet. Earnings appear when a fan&apos;s video is completed.</p>
+          <p className="px-5 pb-5 text-sm text-muted">Nothing here yet. Earnings appear when a fan&apos;s video is completed.</p>
         ) : (
           <Table head={["Date", "Type", "Details", "Amount"]}>
             {e.ledger.map((l) => (

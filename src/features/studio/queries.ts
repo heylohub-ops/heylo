@@ -24,7 +24,6 @@ export type StudioTalent = {
   categoryId: string | null;
   extraCategoryIds: string[];
   acceptingRequests: boolean;
-  awayUntil: string | null;
   ratingAvg: number;
   ratingCount: number;
   feePctOverride: number | null;
@@ -41,7 +40,6 @@ type TalentRow = {
   cover_path: string | null;
   social_links: Record<string, string> | null;
   accepting_requests: boolean;
-  away_until: string | null;
   rating_avg: number | string;
   rating_count: number;
   platform_fee_pct_override: number | string | null;
@@ -65,7 +63,7 @@ const loadTalent = cache(async (userId: string): Promise<StudioTalent> => {
   const { data, error } = await supabase
     .from("talents")
     .select(
-      "id, user_id, slug, display_name, headline, bio, avatar_path, cover_path, social_links, accepting_requests, away_until, rating_avg, rating_count, platform_fee_pct_override, status, talent_categories(category_id, is_primary)",
+      "id, user_id, slug, display_name, headline, bio, avatar_path, cover_path, social_links, accepting_requests, rating_avg, rating_count, platform_fee_pct_override, status, talent_categories(category_id, is_primary)",
     )
     .eq("user_id", userId)
     .maybeSingle();
@@ -95,7 +93,6 @@ const loadTalent = cache(async (userId: string): Promise<StudioTalent> => {
     categoryId: primary?.category_id ?? null,
     extraCategoryIds: row.talent_categories.filter((c) => c !== primary).map((c) => c.category_id),
     acceptingRequests: row.accepting_requests,
-    awayUntil: row.away_until,
     ratingAvg: Number(row.rating_avg),
     ratingCount: row.rating_count,
     feePctOverride: row.platform_fee_pct_override === null ? null : Number(row.platform_fee_pct_override),

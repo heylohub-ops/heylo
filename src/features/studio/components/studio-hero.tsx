@@ -28,7 +28,7 @@ export function StudioHero({ talent, eyebrow, greeting }: { talent: StudioTalent
           )}
           <span
             className={cn("absolute bottom-1 right-1 size-4 rounded-full border-2 border-[#0b1220]", talent.acceptingRequests ? "bg-emerald-400" : "bg-slate-400")}
-            title={talent.acceptingRequests ? "Accepting requests" : "Not accepting requests"}
+            title={talent.acceptingRequests ? "Active" : "Offline"}
           />
         </div>
 
@@ -45,7 +45,7 @@ export function StudioHero({ talent, eyebrow, greeting }: { talent: StudioTalent
                 {talent.acceptingRequests && <span className="ping-soft absolute inset-0 rounded-full bg-emerald-400" />}
                 <span className={cn("relative size-2 rounded-full", talent.acceptingRequests ? "bg-emerald-400" : "bg-slate-400")} />
               </span>
-              {talent.acceptingRequests ? "Accepting requests" : "Paused"}
+              {talent.acceptingRequests ? "Active" : "Offline"}
             </span>
           </div>
         </div>

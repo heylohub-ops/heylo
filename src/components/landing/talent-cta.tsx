@@ -1,7 +1,25 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { Container } from "@/components/shared/container";
 import { siteConfig } from "@/config/site";
+import { getCurrentUser } from "@/features/auth/queries";
+
+const ctaButton = (
+  <Link
+    href="/join"
+    className="inline-flex shrink-0 items-center gap-2 self-start rounded-md bg-brand px-5 py-3 text-sm font-bold text-white transition hover:bg-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg dark:text-slate-950 md:self-auto"
+  >
+    Become a HEYLO star
+    <ArrowUpRight className="size-4" aria-hidden />
+  </Link>
+);
+
+async function TalentCtaAction() {
+  const user = await getCurrentUser();
+  if (user?.role === "admin") return null;
+  return ctaButton;
+}
 
 export function TalentCta() {
   return (
@@ -21,13 +39,9 @@ export function TalentCta() {
               A few minutes of your time can become someone&apos;s favorite memory.
             </p>
           </div>
-          <Link
-            href="/join"
-            className="inline-flex shrink-0 items-center gap-2 self-start rounded-md bg-brand px-5 py-3 text-sm font-bold text-white transition hover:bg-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg dark:text-slate-950 md:self-auto"
-          >
-            Become a HEYLO star
-            <ArrowUpRight className="size-4" aria-hidden />
-          </Link>
+          <Suspense fallback={ctaButton}>
+            <TalentCtaAction />
+          </Suspense>
         </div>
 
         <div className="mt-8 flex flex-col gap-4 border-t border-border pt-6 md:flex-row md:items-center md:justify-between">
