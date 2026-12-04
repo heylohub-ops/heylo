@@ -1,5 +1,5 @@
 import { Star } from "lucide-react";
-import { PageTitle, Panel, StatTile, formatDate } from "@/components/shared/dashboard-ui";
+import { EmptyState, PageBanner, Panel, formatDate } from "@/components/shared/dashboard-ui";
 import { ReplyForm } from "@/features/studio/components/reply-form";
 import { getMyReviews, requireTalent } from "@/features/studio/queries";
 
@@ -9,19 +9,38 @@ export default async function StudioReviewsPage() {
 
   return (
     <>
-      <PageTitle title="Reviews" subtitle="What fans said about your videos. You can reply publicly." />
+      <PageBanner title="Reviews" subtitle="What fans said about your videos. You can reply publicly." icon={Star} tone="amber" facts={[{ label: "Average", value: talent.ratingCount ? talent.ratingAvg.toFixed(1) : "–" }, { label: "Reviews", value: talent.ratingCount }]} />
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile
-          label="Average rating"
-          value={talent.ratingCount ? talent.ratingAvg.toFixed(1) : "–"}
-          note={talent.ratingCount ? `${talent.ratingCount} review${talent.ratingCount === 1 ? "" : "s"}` : "No reviews yet"}
-        />
-      </div>
+      {reviews.length > 0 && (
+        <Panel title="Rating breakdown" className="mb-6">
+          <div className="grid items-center gap-6 sm:grid-cols-[auto_1fr]">
+            <div className="text-center sm:px-6">
+              <p className="bg-gradient-to-br from-amber-400 to-orange-500 bg-clip-text text-5xl font-semibold text-transparent tabular-nums">{talent.ratingAvg.toFixed(1)}</p>
+              <p className="mt-1 text-xs text-muted">out of 5</p>
+            </div>
+            <ul className="grid gap-1.5">
+              {[5, 4, 3, 2, 1].map((n) => {
+                const c = reviews.filter((r) => r.rating === n).length;
+                return (
+                  <li key={n} className="flex items-center gap-3 text-xs">
+                    <span className="flex w-8 items-center gap-0.5 tabular-nums text-muted">
+                      {n} <Star className="size-3 fill-gold text-gold" aria-hidden />
+                    </span>
+                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
+                      <span className="block h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 transition-[width] duration-700" style={{ width: `${(c / reviews.length) * 100}%` }} />
+                    </span>
+                    <span className="w-6 text-right tabular-nums text-muted">{c}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </Panel>
+      )}
 
       {reviews.length === 0 ? (
         <Panel>
-          <p className="text-sm text-muted">No reviews yet. Fans can review you after you deliver a video.</p>
+          <EmptyState title="No reviews yet">Fans can review you after you deliver a video.</EmptyState>
         </Panel>
       ) : (
         <ul className="grid gap-4">

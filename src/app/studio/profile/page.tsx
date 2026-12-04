@@ -1,4 +1,5 @@
-import { PageTitle, Panel } from "@/components/shared/dashboard-ui";
+import { UserRound } from "lucide-react";
+import { PageBanner, Panel } from "@/components/shared/dashboard-ui";
 import { getActiveCategories } from "@/features/auth/queries";
 import { ProfileForm } from "@/features/studio/components/profile-form";
 import { SamplesManager } from "@/features/studio/components/samples-manager";
@@ -9,7 +10,7 @@ export default async function StudioProfilePage() {
   const [categories, samples] = await Promise.all([getActiveCategories(), getMySamples(talent.id)]);
   return (
     <>
-      <PageTitle title="Profile" subtitle="This is what fans see on your public page." />
+      <PageBanner title="Profile" subtitle="This is what fans see on your public page." icon={UserRound} tone="sky" facts={[{ label: "Samples", value: samples.length }, { label: "Rating", value: talent.ratingCount ? talent.ratingAvg.toFixed(1) : "–" }]} />
       <div className="grid max-w-2xl gap-6">
         <Panel>
           <ProfileForm talent={talent} categories={categories} />

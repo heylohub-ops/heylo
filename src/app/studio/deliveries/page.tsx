@@ -1,4 +1,5 @@
-import { PageTitle, Panel, formatDate } from "@/components/shared/dashboard-ui";
+import { Film } from "lucide-react";
+import { EmptyState, PageBanner, Panel, SectionLabel, formatDate } from "@/components/shared/dashboard-ui";
 import { BookingSummary } from "@/features/studio/components/booking-ui";
 import { DeliverForm } from "@/features/studio/components/deliver-form";
 import { getMyBookings, requireTalent } from "@/features/studio/queries";
@@ -12,14 +13,12 @@ export default async function StudioDeliveriesPage() {
 
   return (
     <>
-      <PageTitle title="Deliveries" subtitle="Upload the videos you've recorded and look back at what you've delivered." />
+      <PageBanner title="Deliveries" subtitle="Upload the videos you've recorded and look back at what you've delivered." icon={Film} tone="violet" facts={[{ label: "To record", value: toDeliver.length }, { label: "Delivered", value: delivered.length }]} />
 
-      <h2 className="mb-3 text-sm font-semibold text-fg">
-        Waiting for your video <span className="tabular-nums text-muted">({toDeliver.length})</span>
-      </h2>
+      <SectionLabel tone="amber" count={toDeliver.length}>Waiting for your video</SectionLabel>
       {toDeliver.length === 0 ? (
         <Panel>
-          <p className="text-sm text-muted">Nothing to record. Accept a request first and it will appear here.</p>
+          <EmptyState title="Nothing to record">Accept a request first and it will appear here.</EmptyState>
         </Panel>
       ) : (
         <ul className="grid gap-4">
@@ -36,12 +35,11 @@ export default async function StudioDeliveriesPage() {
         </ul>
       )}
 
-      <h2 className="mb-3 mt-10 text-sm font-semibold text-fg">
-        Delivered <span className="tabular-nums text-muted">({delivered.length})</span>
-      </h2>
+      <div className="mt-10" />
+      <SectionLabel tone="emerald" count={delivered.length}>Delivered</SectionLabel>
       {delivered.length === 0 ? (
         <Panel>
-          <p className="text-sm text-muted">Delivered videos will be listed here.</p>
+          <EmptyState title="No deliveries yet">Delivered videos will be listed here.</EmptyState>
         </Panel>
       ) : (
         <ul className="grid gap-4">
