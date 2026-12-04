@@ -18,7 +18,7 @@ export default async function StudioHelpPage() {
 
   return (
     <>
-      <PageBanner title="Help" subtitle="Problem with a request, payout or your account? Tell us." icon={CircleHelp} tone="violet" facts={[{ label: "Your tickets", value: tickets.length }]} />
+      <PageBanner title="Help" subtitle="Problem with a request, payout or your account? Tell us and we'll help." icon={CircleHelp} tone="violet" facts={[{ label: "Your tickets", value: tickets.length }]} />
 
       <Panel title="Quick answers" className="mb-6">
         <div className="grid gap-2 md:grid-cols-2">
