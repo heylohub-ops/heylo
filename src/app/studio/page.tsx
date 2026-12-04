@@ -1,78 +1,153 @@
-import { PageTitle, Panel, StatTile } from "@/components/shared/dashboard-ui";
+import { EmptyState, Panel, StatTile } from "@/components/shared/dashboard-ui";
+import { Stagger, StaggerItem } from "@/components/shared/motion-ui";
+import { RequestMixDonut, RequestsBars } from "@/components/shared/overview-charts";
 import { buttonClass } from "@/components/ui/button";
 import Link from "next/link";
-import { formatPKR } from "@/lib/utils";
+import { Banknote, Clock, Heart, Inbox, Star } from "lucide-react";
+import { cn, formatPKR } from "@/lib/utils";
 import { AvailabilityForm } from "@/features/studio/components/availability-form";
+import { StudioHero } from "@/features/studio/components/studio-hero";
 import { ProfileChecklist } from "@/features/studio/components/checklist";
 import { BookingStatusBadge, dueLabel } from "@/features/studio/components/booking-ui";
 import { CopyLinkButton } from "@/features/studio/components/copy-link-button";
-import { buildChecklist, getMyBookings, getMyServices, getStudioStats, requireTalent } from "@/features/studio/queries";
+import { buildChecklist, getMyBookings, getMyServices, getRequestCounts, getStudioStats, getStudioTrends, requireTalent } from "@/features/studio/queries";
+
+function greeting() {
+  const hour = Number(new Date().toLocaleString("en-GB", { hour: "numeric", hour12: false, timeZone: "Asia/Karachi" }));
+  return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+}
 
 export default async function StudioOverviewPage() {
   const talent = await requireTalent();
-  const [stats, services, openBookings] = await Promise.all([
+  const [stats, services, openBookings, trends, counts] = await Promise.all([
     getStudioStats(talent.id),
     getMyServices(talent.id),
     getMyBookings(talent.id, ["paid", "accepted", "in_progress"]),
+    getStudioTrends(talent.id, 14),
+    getRequestCounts(talent.id),
   ]);
   // New requests first (they need an answer), then recording work by deadline.
-  const actionItems = [...openBookings.filter((b) => b.status === "paid"), ...openBookings.filter((b) => b.status !== "paid")].slice(0, 5);
+  const actionItems = [...openBookings.filter((b) => b.status === "paid"), ...openBookings.filter((b) => b.status !== "paid")].slice(0, 6);
   const hasActiveService = Boolean(services.standard?.active || services.urgent?.active);
   const checklist = buildChecklist(talent, hasActiveService);
+  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Karachi" });
 
   return (
     <>
-      <PageTitle title={`Hi, ${talent.displayName}`} subtitle="Here's what's happening with your requests." />
+      <StudioHero talent={talent} eyebrow={today} greeting={`${greeting()}, ${talent.displayName}`} />
 
       <ProfileChecklist items={checklist} />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        <StatTile
-          label="New requests"
-          value={stats.newRequests}
-          note={stats.newRequests ? "Waiting for you to accept" : "Nothing waiting"}
-          href="/studio/requests"
-          highlight={stats.newRequests > 0}
-        />
-        <StatTile
-          label="Due in 24 hours"
-          value={stats.dueSoon}
-          note={stats.dueSoon ? "Record these first" : "Nothing urgent"}
-          href="/studio/requests?tab=active"
-          highlight={stats.dueSoon > 0}
-        />
-        <StatTile label="Earned this month" value={formatPKR(stats.monthEarningsPkr)} note="After HEYLO's fee" href="/studio/earnings" />
-        <StatTile label="Tips collected" value={formatPKR(stats.tipsCollectedPkr)} note="100% yours from fan tips" href="/studio/earnings" />
-        <StatTile
-          label="Rating"
-          value={talent.ratingCount ? talent.ratingAvg.toFixed(1) : "–"}
-          note={talent.ratingCount ? `${talent.ratingCount} review${talent.ratingCount === 1 ? "" : "s"}` : "No reviews yet"}
-        />
+      <Stagger className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <StaggerItem>
+          <StatTile
+            label="New requests"
+            icon={Inbox} tone="rose"
+            value={stats.newRequests}
+            note={stats.newRequests ? "Waiting for you to accept" : "Nothing waiting"}
+            href="/studio/requests"
+            highlight={stats.newRequests > 0}
+            trend={trends.map((t) => t.requests)}
+          />
+        </StaggerItem>
+        <StaggerItem>
+          <StatTile
+            label="Due in 24 hours"
+            icon={Clock} tone="amber"
+            value={stats.dueSoon}
+            note={stats.dueSoon ? "Record these first" : "Nothing urgent"}
+            href="/studio/requests?tab=active"
+            highlight={stats.dueSoon > 0}
+          />
+        </StaggerItem>
+        <StaggerItem>
+          <StatTile
+            label="Earned this month"
+            icon={Banknote} tone="emerald"
+            value={stats.monthEarningsPkr}
+            prefix="PKR "
+            note="After HEYLO's fee"
+            href="/studio/earnings"
+            trend={trends.map((t) => t.earnedPkr)}
+          />
+        </StaggerItem>
+        <StaggerItem>
+          <StatTile
+            label="Tips collected"
+            icon={Heart} tone="sky"
+            value={stats.tipsCollectedPkr}
+            prefix="PKR "
+            note="100% yours from fan tips"
+            href="/studio/earnings"
+          />
+        </StaggerItem>
+        <StaggerItem>
+          <StatTile
+            label="Rating"
+            icon={Star} tone="violet"
+            value={talent.ratingCount ? talent.ratingAvg.toFixed(1) : "–"}
+            note={talent.ratingCount ? `${talent.ratingCount} review${talent.ratingCount === 1 ? "" : "s"}` : "No reviews yet"}
+            href="/studio/reviews"
+          />
+        </StaggerItem>
+      </Stagger>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-5">
+        <Panel title="Requests by stage" className="lg:col-span-3">
+          <RequestMixDonut
+            slices={[
+              { name: "New", value: counts.new, color: "#f43f5e" },
+              { name: "To deliver", value: counts.active, color: "#f59e0b" },
+              { name: "Delivered", value: counts.done, color: "#10b981" },
+              { name: "Rejected", value: counts.rejected, color: "#fb7185" },
+              { name: "Closed", value: counts.closed, color: "#94a3b8" },
+            ]}
+          />
+        </Panel>
+        <Panel title="Last 14 days" className="lg:col-span-2" action={<span className="text-xs text-muted">requests received</span>}>
+          <RequestsBars points={trends.map((t) => ({ label: t.label, value: t.requests }))} />
+        </Panel>
       </div>
 
       <Panel title="Action needed" className="mt-6">
         {actionItems.length === 0 ? (
-          <p className="text-sm text-muted">You&apos;re all caught up.</p>
+          <EmptyState title="You're all caught up">New requests and deadlines will show up here as they come in.</EmptyState>
         ) : (
-          <ul className="divide-y divide-border">
+          <Stagger className="-my-1 divide-y divide-border" delay={0.15}>
             {actionItems.map((b) => {
               const due = dueLabel(b.dueAt);
+              const isNew = b.status === "paid";
               return (
-                <li key={b.id}>
+                <StaggerItem key={b.id}>
                   <Link
-                    href={b.status === "paid" ? "/studio/requests" : "/studio/deliveries"}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 text-sm transition hover:text-brand"
+                    href={isNew ? "/studio/requests" : "/studio/deliveries"}
+                    className="group -mx-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-3 text-sm transition hover:bg-surface-2"
                   >
                     <BookingStatusBadge status={b.status} />
                     <span className="font-medium text-fg">For {b.recipientName}</span>
                     <span className="text-muted">{b.occasionLabel}</span>
                     {b.isUrgent && <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">Urgent</span>}
-                    {due && <span className={due.overdue ? "ml-auto text-xs font-semibold text-red-600 dark:text-red-400" : "ml-auto text-xs text-muted"}>{due.text}</span>}
+                    <span className="ml-auto flex items-center gap-3">
+                      <span className="text-xs text-muted tabular-nums">{formatPKR(b.earningsPkr)}</span>
+                      {due && (
+                        <span
+                          className={cn(
+                            "text-xs font-semibold tabular-nums",
+                            due.overdue ? "text-red-600 dark:text-red-400" : due.soon ? "text-amber-700 dark:text-amber-300" : "text-muted",
+                          )}
+                        >
+                          {due.text}
+                        </span>
+                      )}
+                      <span className="text-muted transition group-hover:translate-x-0.5 group-hover:text-brand" aria-hidden>
+                        →
+                      </span>
+                    </span>
                   </Link>
-                </li>
+                </StaggerItem>
               );
             })}
-          </ul>
+          </Stagger>
         )}
       </Panel>
 

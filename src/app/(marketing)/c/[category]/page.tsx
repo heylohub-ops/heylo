@@ -21,15 +21,8 @@ import { CatalogueStat } from "@/features/catalogue/components/catalogue-ui";
 
 type CategoryPageProps = { params: Promise<{ category: string }> };
 
-// Every category is known at build time, so the dynamic segment stays fully static.
-export const ensureStatic = "navigation";
-
-// The complete route is prerendered for each slug in generateStaticParams, so a
-// navigation here is already instant. The URL-dependent shell insight does not
-// apply to a fully static detail page, and ensureStatic still blocks any future
-// request-time work from creeping into this route.
-export const instant = false;
-
+// Every category is known at build time, so each slug is prerendered. The layout reads the session
+// cookie for the navbar account menu (behind Suspense), so the route can't use ensureStatic = "navigation".
 export function generateStaticParams() {
   return categoryProfiles.map((category) => ({ category: category.slug }));
 }

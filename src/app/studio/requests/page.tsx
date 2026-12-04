@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { PageTitle, Panel } from "@/components/shared/dashboard-ui";
-import { focusRing } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Inbox } from "lucide-react";
+import { EmptyState, PageBanner, Panel } from "@/components/shared/dashboard-ui";
+import { Stagger, StaggerItem } from "@/components/shared/motion-ui";
+import { RequestTabs } from "@/features/studio/components/request-tabs";
 import { BookingSummary } from "@/features/studio/components/booking-ui";
 import { RespondForm } from "@/features/studio/components/respond-form";
 import { REQUEST_TABS, getMyBookings, getRequestCounts, requireTalent, type RequestTab } from "@/features/studio/queries";
@@ -24,37 +25,21 @@ export default async function StudioRequestsPage({ searchParams }: PageProps<"/s
 
   return (
     <>
-      <PageTitle title="Requests" subtitle="Accept the requests you want to do, then record and deliver your video." />
+      <PageBanner title="Requests" subtitle="Accept the requests you want to do, then record and deliver your video." icon={Inbox} tone="rose" facts={[{ label: "New", value: counts.new }, { label: "To deliver", value: counts.active }, { label: "Delivered", value: counts.done }]} />
 
-      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Filter requests">
-        {TABS.map((t) => {
-          const active = t === tab;
-          return (
-            <Link
-              key={t}
-              role="tab"
-              aria-selected={active}
-              href={t === "new" ? "/studio/requests" : `/studio/requests?tab=${t}`}
-              className={cn(
-                "rounded-full border px-3 py-1.5 text-sm transition",
-                active ? "border-brand bg-brand-soft font-semibold text-fg" : "border-border text-muted hover:text-fg",
-                focusRing,
-              )}
-            >
-              {REQUEST_TABS[t].label} <span className="tabular-nums text-muted">{counts[t]}</span>
-            </Link>
-          );
-        })}
-      </div>
+      <RequestTabs
+        active={tab}
+        tabs={TABS.map((t) => ({ key: t, label: REQUEST_TABS[t].label, count: counts[t], href: t === "new" ? "/studio/requests" : `/studio/requests?tab=${t}` }))}
+      />
 
       {bookings.length === 0 ? (
         <Panel>
-          <p className="text-sm text-muted">{EMPTY[tab]}</p>
+          <EmptyState title="Nothing here">{EMPTY[tab]}</EmptyState>
         </Panel>
       ) : (
-        <ul className="grid gap-4">
+        <Stagger className="grid gap-4">
           {bookings.map((b) => (
-            <li key={b.id}>
+            <StaggerItem key={b.id}>
               <Panel>
                 <BookingSummary booking={b} showDue={tab === "new" || tab === "active"} />
                 {tab === "new" && (
@@ -68,9 +53,9 @@ export default async function StudioRequestsPage({ searchParams }: PageProps<"/s
                   </Link>
                 )}
               </Panel>
-            </li>
+            </StaggerItem>
           ))}
-        </ul>
+        </Stagger>
       )}
     </>
   );

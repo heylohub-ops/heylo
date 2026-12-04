@@ -1,26 +1,44 @@
-import { PageTitle, Panel, StatTile, formatDate } from "@/components/shared/dashboard-ui";
+import { PageBanner, Panel, StatTile, formatDate } from "@/components/shared/dashboard-ui";
+import { EarningsChart } from "@/components/shared/earnings-chart";
+import { Stagger, StaggerItem } from "@/components/shared/motion-ui";
+import { Banknote, Heart, Hourglass, PiggyBank, Send, Wallet } from "lucide-react";
 import { cn, formatPKR } from "@/lib/utils";
 import { PayoutAccountForm, RequestPayoutForm } from "@/features/studio/components/payout-forms";
-import { getEarnings, requireTalent, type LedgerRow, type PayoutRow } from "@/features/studio/queries";
+import { getEarnings, getStudioTrends, requireTalent, type LedgerRow, type PayoutRow } from "@/features/studio/queries";
 
 const LEDGER_LABEL: Record<LedgerRow["type"], string> = { earning: "Earning", reversal: "Refund", payout: "Payout", adjustment: "Adjustment" };
 const PAYOUT_LABEL: Record<PayoutRow["status"], string> = { pending: "Requested", processing: "Processing", paid: "Paid", failed: "Failed", cancelled: "Cancelled" };
 
 export default async function StudioEarningsPage() {
   const talent = await requireTalent("/studio/earnings");
-  const e = await getEarnings(talent.id);
+  const [e, trends] = await Promise.all([getEarnings(talent.id), getStudioTrends(talent.id, 30)]);
+  const monthTotal = trends.reduce((a, t) => a + t.earnedPkr, 0);
 
   return (
     <>
-      <PageTitle title="Earnings" subtitle="What you've earned, and getting it paid to you." />
+      <PageBanner title="Earnings" subtitle="What you've earned, and getting it paid to you." icon={Wallet} tone="emerald" facts={[{ label: "Available", value: formatPKR(e.availablePkr) }, { label: "Paid out", value: formatPKR(e.paidOutPkr) }]} />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        <StatTile label="Available to withdraw" value={formatPKR(e.availablePkr)} note={e.requestedPkr ? `${formatPKR(e.requestedPkr)} already requested` : "From completed videos"} highlight={e.availablePkr > 0} />
-        <StatTile label="On the way" value={formatPKR(e.awaitingPkr)} note="Accepted or delivered, not completed yet" />
-        <StatTile label="Lifetime earned" value={formatPKR(e.lifetimeEarnedPkr)} note="After HEYLO's fee" />
-        <StatTile label="Tips collected" value={formatPKR(e.tipsCollectedPkr)} note="100% yours from fan tips" />
-        <StatTile label="Paid out" value={formatPKR(e.paidOutPkr)} note="Sent to your account" />
-      </div>
+      <Stagger className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <StaggerItem>
+          <StatTile label="Available to withdraw" icon={Banknote} tone="emerald" value={e.availablePkr} prefix="PKR " note={e.requestedPkr ? `${formatPKR(e.requestedPkr)} already requested` : "From completed videos"} highlight={e.availablePkr > 0} />
+        </StaggerItem>
+        <StaggerItem>
+          <StatTile label="On the way" icon={Hourglass} tone="amber" value={e.awaitingPkr} prefix="PKR " note="Accepted or delivered, not completed yet" />
+        </StaggerItem>
+        <StaggerItem>
+          <StatTile label="Lifetime earned" icon={PiggyBank} tone="violet" value={e.lifetimeEarnedPkr} prefix="PKR " note="After HEYLO's fee" trend={trends.map((t) => t.earnedPkr)} />
+        </StaggerItem>
+        <StaggerItem>
+          <StatTile label="Tips collected" icon={Heart} tone="rose" value={e.tipsCollectedPkr} prefix="PKR " note="100% yours from fan tips" />
+        </StaggerItem>
+        <StaggerItem>
+          <StatTile label="Paid out" icon={Send} tone="sky" value={e.paidOutPkr} prefix="PKR " note="Sent to your account" />
+        </StaggerItem>
+      </Stagger>
+
+      <Panel title="Last 30 days" className="mt-6" action={<span className="text-xs text-muted tabular-nums">{formatPKR(monthTotal)} earned</span>}>
+        <EarningsChart points={trends.map((t) => ({ label: t.label, value: t.earnedPkr }))} />
+      </Panel>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Panel title="Request a payout">
