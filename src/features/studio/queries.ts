@@ -310,14 +310,63 @@ export async function getMyBookings(
 
 export async function getRequestCounts(talentId: string): Promise<Record<RequestTab, number>> {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("bookings").select("status").eq("talent_id", talentId);
-  if (error) console.error("getRequestCounts failed", error);
+  const tabs = Object.keys(REQUEST_TABS) as RequestTab[];
+  // One cheap head-only count per tab, in parallel, instead of downloading every booking row.
+  const results = await Promise.all(
+    tabs.map((t) =>
+      supabase.from("bookings").select("*", { count: "exact", head: true }).eq("talent_id", talentId).in("status", [...REQUEST_TABS[t].statuses]),
+    ),
+  );
   const counts = { new: 0, active: 0, done: 0, closed: 0 } as Record<RequestTab, number>;
-  for (const row of (data ?? []) as { status: BookingStatus }[]) {
-    const tab = (Object.keys(REQUEST_TABS) as RequestTab[]).find((t) => (REQUEST_TABS[t].statuses as readonly string[]).includes(row.status));
-    if (tab) counts[tab] += 1;
-  }
+  results.forEach((r, i) => {
+    if (r.error) console.error("getRequestCounts failed", r.error);
+    counts[tabs[i]] = r.count ?? 0;
+  });
   return counts;
+}
+
+/** New-request count for the sidebar badge. */
+export async function getNewRequestCount(talentId: string): Promise<number> {
+  const supabase = await createClient();
+  const { count } = await supabase.from("bookings").select("*", { count: "exact", head: true }).eq("talent_id", talentId).eq("status", "paid");
+  return count ?? 0;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const dayKey = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" });
+
+/** Daily earnings (PKR) and new requests for the last `days` days, oldest first. Powers the charts. */
+export async function getStudioTrends(talentId: string, days = 30) {
+  const supabase = await createClient();
+  const since = new Date(Date.now() - (days - 1) * DAY_MS);
+  since.setHours(0, 0, 0, 0);
+  const [ledger, bookings] = await Promise.all([
+    supabase.from("ledger_entries").select("amount_pkr, created_at").eq("talent_id", talentId).in("entry_type", ["earning", "reversal"]).gte("created_at", since.toISOString()),
+    supabase.from("bookings").select("paid_at").eq("talent_id", talentId).not("paid_at", "is", null).gte("paid_at", since.toISOString()),
+  ]);
+  if (ledger.error) console.error("getStudioTrends: ledger failed", ledger.error);
+  if (bookings.error) console.error("getStudioTrends: bookings failed", bookings.error);
+
+  const earned = new Map<string, number>();
+  for (const e of (ledger.data ?? []) as { amount_pkr: number; created_at: string }[]) {
+    const k = dayKey(new Date(e.created_at));
+    earned.set(k, (earned.get(k) ?? 0) + e.amount_pkr);
+  }
+  const requested = new Map<string, number>();
+  for (const b of (bookings.data ?? []) as { paid_at: string }[]) {
+    const k = dayKey(new Date(b.paid_at));
+    requested.set(k, (requested.get(k) ?? 0) + 1);
+  }
+  const series = Array.from({ length: days }, (_, i) => {
+    const d = new Date(since.getTime() + i * DAY_MS);
+    const k = dayKey(d);
+    return {
+      label: d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Karachi" }),
+      earnedPkr: earned.get(k) ?? 0,
+      requests: requested.get(k) ?? 0,
+    };
+  });
+  return series;
 }
 
 // ---------------------------------------------------------------------------
