@@ -6,9 +6,9 @@ export const siteConfig = {
   currency: "PKR",
   nav: [
     { label: "Categories", href: "/categories" },
-    { label: "Explore stars", href: "/#spotlight" },
+    { label: "Explore stars", href: "/browse" },
     { label: "How it works", href: "/#how-it-works" },
-    { label: "For business", href: "#" },
+    { label: "For business", href: "/business" },
   ],
   paymentMethods: ["Visa", "Mastercard", "Bank transfer"],
   localPaymentMethods: ["JazzCash", "easypaisa", "Raast"],

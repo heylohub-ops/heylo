@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowUpRight, LogOut } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { focusRing } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { signOut } from "../actions";
 import { getCurrentUser, type CurrentUser } from "../queries";
+import { SignOutButton } from "./sign-out-button";
 import { Avatar, UserMenu, type MenuLink, type MenuUser } from "./user-menu";
 
 type Variant = "desktop" | "mobile";
@@ -58,26 +58,28 @@ async function AccountNavContent({ variant }: { variant: Variant }) {
           </li>
         ))}
       </ul>
-      <form action={signOut}>
-        <button
-          type="submit"
-          className={cn(
-            "flex w-full items-center gap-2 rounded-md px-2 py-3 text-left text-base text-fg/90 transition hover:bg-surface-2 hover:text-brand",
-            focusRing,
-          )}
-        >
-          <LogOut className="size-4" aria-hidden /> Log out
-        </button>
-      </form>
+      <SignOutButton
+        className={cn(
+          "flex w-full items-center gap-2 rounded-md px-2 py-3 text-left text-base text-fg/90 transition hover:bg-surface-2 hover:text-brand disabled:opacity-60",
+          focusRing,
+        )}
+      />
     </div>
   );
 }
 
 function accountLinks(user: CurrentUser): MenuLink[] {
-  const links: MenuLink[] = [{ href: "/orders", label: "My orders" }];
-  if (user.role === "talent") links.push({ href: "/studio", label: "Studio" });
-  else if (user.role === "admin") links.push({ href: "/admin", label: "Admin" });
-  else links.push({ href: "/join/apply", label: "Become a star" });
+  const links: MenuLink[] = [];
+  if (user.role === "talent") {
+    links.push({ href: "/studio", label: "Studio" });
+    links.push({ href: "/orders", label: "My orders" });
+  } else if (user.role === "admin") {
+    links.push({ href: "/admin", label: "Admin" });
+    links.push({ href: "/orders", label: "My orders" });
+  } else {
+    links.push({ href: "/orders", label: "My orders" });
+    links.push({ href: "/join/apply", label: "Become a star" });
+  }
   links.push({ href: "/settings", label: "Settings" });
   return links;
 }

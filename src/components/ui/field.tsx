@@ -60,6 +60,29 @@ export function Field({
   );
 }
 
+export function TextArea({
+  label,
+  name,
+  error,
+  hint,
+  className,
+  ...props
+}: React.ComponentProps<"textarea"> & { label: string; name: string; error?: string; hint?: string }) {
+  const id = props.id ?? `field-${name}`;
+  return (
+    <FieldShell id={id} label={label} error={error} hint={hint} className={className}>
+      <textarea
+        {...props}
+        id={id}
+        name={name}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(id, error, hint)}
+        className={cn(inputClass, "h-auto min-h-32 resize-y py-2.5 leading-relaxed")}
+      />
+    </FieldShell>
+  );
+}
+
 export function FormAlert({ tone = "error", children }: { tone?: "error" | "success"; children: React.ReactNode }) {
   return (
     <p

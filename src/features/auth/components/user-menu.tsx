@@ -3,10 +3,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronDown, LogOut } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { focusRing } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { signOut } from "../actions";
+import { SignOutButton } from "./sign-out-button";
 
 export type MenuLink = { href: string; label: string };
 
@@ -86,17 +86,13 @@ export function UserMenu({ user, links }: { user: MenuUser; links: MenuLink[] })
           </Link>
         ))}
         <div className="my-1 h-px bg-border" />
-        <form action={signOut}>
-          <button
-            type="submit"
-            className={cn(
-              "flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-fg/90 transition hover:bg-surface-2 hover:text-brand",
-              focusRing,
-            )}
-          >
-            <LogOut className="size-4" aria-hidden /> Log out
-          </button>
-        </form>
+        <SignOutButton
+          onStart={() => setOpen(false)}
+          className={cn(
+            "flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-fg/90 transition hover:bg-surface-2 hover:text-brand disabled:opacity-60",
+            focusRing,
+          )}
+        />
       </div>
     </div>
   );

@@ -1,7 +1,9 @@
 "use server";
 
-import { headers } from "next/headers";
+import { revalidatePath } from "next/cache";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { PREVIEW_COOKIE } from "@/features/studio/preview";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "./redirect";
 import { loginSchema, signupSchema, talentApplicationSchema, toFieldErrors, type FormState } from "./schemas";
@@ -90,8 +92,21 @@ export async function signInWithGoogle(formData: FormData) {
 }
 
 export async function signOut() {
-  const supabase = await createClient();
-  await supabase.auth.signOut();
+  try {
+    const supabase = await createClient();
+    await supabase.auth.signOut({ scope: "local" });
+  } catch {
+    // Still wipe cookies below.
+  }
+
+  const cookieStore = await cookies();
+  for (const { name } of cookieStore.getAll()) {
+    if (name.startsWith("sb-") || name === PREVIEW_COOKIE) {
+      cookieStore.delete(name);
+    }
+  }
+
+  revalidatePath("/", "layout");
   redirect("/");
 }
 
