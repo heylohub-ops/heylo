@@ -6,6 +6,7 @@ import { Field, FormAlert } from "@/components/ui/field";
 import { formatPKR } from "@/lib/utils";
 import { saveService } from "../actions";
 import type { StudioService } from "../queries";
+import { MIN_SERVICE_PRICE_PKR } from "../schemas";
 
 export function ServiceForm({
   urgent,
@@ -33,12 +34,13 @@ export function ServiceForm({
         id={`price-${urgent}`}
         type="number"
         inputMode="numeric"
-        min={100}
+        min={MIN_SERVICE_PRICE_PKR}
+        placeholder={`Minimum PKR ${MIN_SERVICE_PRICE_PKR}`}
         required
         value={price}
         onChange={(e) => setPrice(e.target.value)}
         error={errors.price}
-        hint={earn !== null ? `You earn ${formatPKR(earn)} after HEYLO's ${feePct}% fee` : `HEYLO keeps ${feePct}% of each booking`}
+        hint={earn !== null ? `You earn ${formatPKR(earn)} after HEYLO's ${feePct}% fee (min PKR ${MIN_SERVICE_PRICE_PKR})` : `HEYLO keeps ${feePct}% of each booking · Minimum PKR ${MIN_SERVICE_PRICE_PKR} ($1)`}
       />
       <Field
         label={urgent ? "Delivery time (minutes, 1–60)" : "Delivery time (hours)"}

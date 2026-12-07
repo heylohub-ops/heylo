@@ -29,9 +29,11 @@ const whole = (label: string, min: number, max: number) =>
     .min(min, `${label} must be at least ${min}`)
     .max(max, `${label} must be at most ${max}`);
 
+export const MIN_SERVICE_PRICE_PKR = 270;
+
 export const serviceSchema = z.object({
   urgent: z.enum(["true", "false"]).transform((v) => v === "true"),
-  price: whole("Price", 100, 10_000_000),
+  price: whole("Price", MIN_SERVICE_PRICE_PKR, 10_000_000),
   // Standard uses hours, urgent uses minutes (matches services_delivery_window_chk).
   deliveryValue: whole("Delivery time", 1, 24 * 14),
   dailyLimit: z

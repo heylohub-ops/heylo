@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cacheLife, cacheTag } from "next/cache";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createPublicClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
@@ -21,6 +22,7 @@ export type CurrentUser = {
  * React's cache() de-duplicates calls within one request (navbar + page share one lookup).
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  await connection();
   if (!isSupabaseConfigured) return null;
 
   const supabase = await createClient();

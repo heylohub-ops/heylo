@@ -15,7 +15,7 @@ export default async function AdminOverviewPage() {
     <>
       <PageTitle title="Overview" subtitle="How HEYLO is doing right now." />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatTile label="Total users" value={stats.totalUsers} note={`+${stats.newUsers7d} in the last 7 days`} href="/admin/users" />
         <StatTile
           label="Pending applications"
@@ -25,7 +25,21 @@ export default async function AdminOverviewPage() {
           highlight={t.pending_review > 0}
         />
         <StatTile label="Live creators" value={t.approved} note={`${t.rejected} rejected · ${t.suspended} suspended`} href="/admin/creators?status=approved" />
-        <StatTile label="Revenue" value={formatPKR(stats.revenuePkr)} note={`${stats.totalBookings} bookings`} />
+        <StatTile label="Revenue" value={formatPKR(stats.revenuePkr)} note={`${stats.totalBookings} bookings`} href="/admin/bookings" />
+        <StatTile
+          label="Pending payouts"
+          value={stats.pendingPayouts}
+          note={stats.pendingPayouts ? "Review payout queue →" : "No payouts waiting"}
+          href="/admin/payouts"
+          highlight={stats.pendingPayouts > 0}
+        />
+        <StatTile
+          label="Open support tickets"
+          value={stats.openTickets}
+          note={stats.openTickets ? "Respond in support →" : "Inbox clear"}
+          href="/admin/support"
+          highlight={stats.openTickets > 0}
+        />
       </div>
 
       <Panel className="mt-6 p-0">

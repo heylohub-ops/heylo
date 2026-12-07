@@ -6,8 +6,13 @@ import { createClient } from "@/lib/supabase/server";
 import { z } from "zod";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_SAMPLES, MAX_SAMPLE_BYTES, MAX_VIDEO_BYTES, SAMPLE_TYPES, VIDEO_TYPES, couponSchema, payoutAccountSchema, payoutRequestSchema, profileSchema, replySchema, respondSchema, serviceSchema, ticketSchema } from "./schemas";
 import { buildChecklist, getMyServices, requireTalent, type StudioCoupon } from "./queries";
+import { isPreviewTalentId } from "./preview";
 
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "");
+
+function blockPreview(talentId: string) {
+  if (isPreviewTalentId(talentId)) throw new Error("Preview mode: this action is disabled.");
+}
 
 /** Uploads to the public `avatars` bucket under <user id>/, which is what its RLS policy allows. */
 async function uploadImage(userId: string, kind: "avatar" | "cover", file: File): Promise<{ path?: string; error?: string }> {
@@ -26,7 +31,10 @@ async function uploadImage(userId: string, kind: "avatar" | "cover", file: File)
 }
 
 export async function updateProfile(_prev: FormState, formData: FormData): Promise<FormState> {
-  const talent = await requireTalent("/studio/profile"); // server actions are public endpoints: re-check
+  const talent = await requireTalent("/studio/profile");
+  blockPreview(talent.id);
+  blockPreview(talent.id); // server actions are public endpoints: re-check
+  blockPreview(talent.id);
 
   const values = {
     displayName: text(formData, "displayName"),
@@ -96,6 +104,7 @@ export async function updateProfile(_prev: FormState, formData: FormData): Promi
 /** Saves one of the two fixed services: standard (hours) or urgent (minutes). */
 export async function saveService(_prev: FormState, formData: FormData): Promise<FormState> {
   const talent = await requireTalent("/studio/services");
+  blockPreview(talent.id);
 
   const values = {
     urgent: text(formData, "urgent"),
@@ -137,6 +146,7 @@ export async function saveService(_prev: FormState, formData: FormData): Promise
 /** Availability switch on the overview. Turning it on needs a complete profile. */
 export async function setAvailability(_prev: FormState, formData: FormData): Promise<FormState> {
   const talent = await requireTalent();
+  blockPreview(talent.id);
   const accepting = formData.get("accepting") === "true";
 
   if (accepting) {
@@ -172,7 +182,8 @@ function friendlyRpcError(error: { code?: string; message: string }) {
 }
 
 export async function respondToBooking(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireTalent("/studio/requests");
+  const talentReq = await requireTalent("/studio/requests");
+  blockPreview(talentReq.id);
 
   const parsed = respondSchema.safeParse({
     bookingId: text(formData, "bookingId"),
@@ -200,7 +211,8 @@ type PrepareResult = { error: string } | { path: string; token: string };
 
 /** Step 1 of a delivery: validate, then hand the browser a one-time token to upload straight to storage. */
 export async function prepareDelivery(bookingId: string, mimeType: string, sizeBytes: number): Promise<PrepareResult> {
-  await requireTalent("/studio/deliveries");
+  const talent = await requireTalent("/studio/deliveries");
+  blockPreview(talent.id);
   if (!z.string().uuid().safeParse(bookingId).success) return { error: "Invalid request." };
   const ext = VIDEO_TYPES[mimeType as keyof typeof VIDEO_TYPES];
   if (!ext) return { error: "Use an MP4, MOV or WebM video." };
@@ -247,6 +259,7 @@ export async function completeDelivery(bookingId: string, path: string, mimeType
 
 export async function savePayoutAccount(_prev: FormState, formData: FormData): Promise<FormState> {
   const talent = await requireTalent("/studio/earnings");
+  blockPreview(talent.id);
 
   const values = {
     method: text(formData, "method"),
@@ -315,6 +328,7 @@ export async function requestPayout(_prev: FormState, formData: FormData): Promi
 
 export async function prepareSample(mimeType: string, sizeBytes: number): Promise<PrepareResult> {
   const talent = await requireTalent("/studio/profile");
+  blockPreview(talent.id);
   const ext = SAMPLE_TYPES[mimeType as keyof typeof SAMPLE_TYPES];
   if (!ext) return { error: "Use an MP4, MOV or WebM video." };
   if (!(sizeBytes > 0) || sizeBytes > MAX_SAMPLE_BYTES) return { error: "Sample videos must be 100 MB or smaller." };
@@ -334,6 +348,7 @@ export async function prepareSample(mimeType: string, sizeBytes: number): Promis
 
 export async function completeSample(path: string, caption: string): Promise<FormState> {
   const talent = await requireTalent("/studio/profile");
+  blockPreview(talent.id);
   if (!path.startsWith(`${talent.id}/`)) return { error: "Invalid request." };
   const cleanCaption = caption.trim().slice(0, 120);
 
@@ -352,6 +367,7 @@ export async function completeSample(path: string, caption: string): Promise<For
 
 export async function deleteSample(formData: FormData) {
   const talent = await requireTalent("/studio/profile");
+  blockPreview(talent.id);
   const id = text(formData, "sampleId");
   if (!z.string().uuid().safeParse(id).success) return;
 
@@ -366,7 +382,8 @@ export async function deleteSample(formData: FormData) {
 // ---------------------------------------------------------------------------
 
 export async function replyToReview(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireTalent("/studio/reviews");
+  const talent = await requireTalent("/studio/reviews");
+  blockPreview(talent.id);
   const parsed = replySchema.safeParse({ reviewId: text(formData, "reviewId"), reply: text(formData, "reply") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid reply." };
 
@@ -381,13 +398,16 @@ export async function replyToReview(_prev: FormState, formData: FormData): Promi
 }
 
 export async function createTicket(_prev: FormState, formData: FormData): Promise<FormState> {
-  const talent = await requireTalent("/studio/help");
+  const { cookies } = await import("next/headers");
+  const { PREVIEW_COOKIE } = await import("./preview");
+  if ((await cookies()).get(PREVIEW_COOKIE)?.value === "1") return { error: "Preview mode: this action is disabled." };
+  const user = await (await import("@/features/auth/queries")).requireUser("/studio/help");
   const values = { subject: text(formData, "subject"), body: text(formData, "body") };
   const parsed = ticketSchema.safeParse(values);
   if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
 
   const supabase = await createClient();
-  const { error } = await supabase.from("support_tickets").insert({ user_id: talent.userId, subject: parsed.data.subject, body: parsed.data.body });
+  const { error } = await supabase.from("support_tickets").insert({ user_id: user.id, subject: parsed.data.subject, body: parsed.data.body });
   if (error) {
     console.error("createTicket failed", error);
     return { error: "We couldn't send that. Please try again.", values };
@@ -413,6 +433,7 @@ async function readFallbackCoupons(talentId: string) {
 
 export async function createCoupon(_prev: FormState, formData: FormData): Promise<FormState> {
   const talent = await requireTalent("/studio/services");
+  blockPreview(talent.id);
 
   const values = {
     code: text(formData, "code").toUpperCase(),
@@ -475,6 +496,7 @@ export async function createCoupon(_prev: FormState, formData: FormData): Promis
 
 export async function toggleCoupon(formData: FormData) {
   const talent = await requireTalent("/studio/services");
+  blockPreview(talent.id);
   const id = text(formData, "couponId");
   const nextActive = text(formData, "active") === "true";
   if (!z.string().uuid().safeParse(id).success) return;
@@ -496,6 +518,7 @@ export async function toggleCoupon(formData: FormData) {
 
 export async function deleteCoupon(formData: FormData) {
   const talent = await requireTalent("/studio/services");
+  blockPreview(talent.id);
   const id = text(formData, "couponId");
   if (!z.string().uuid().safeParse(id).success) return;
 

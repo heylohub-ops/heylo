@@ -1,3 +1,7 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowRight, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -18,11 +22,30 @@ export function SearchForm({
   compact = false,
   autoFocus = false,
 }: SearchFormProps) {
+  const router = useRouter();
+  const [q, setQ] = useState("");
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const trimmed = q.trim();
+    if (window.location.pathname === "/browse") {
+      const sp = new URLSearchParams(window.location.search);
+      if (trimmed) sp.set("q", trimmed);
+      else sp.delete("q");
+      const qs = sp.toString();
+      window.history.replaceState(null, "", qs ? `/browse?${qs}` : "/browse");
+      window.dispatchEvent(new CustomEvent("heylo:browse-query", { detail: trimmed }));
+      return;
+    }
+    router.push(trimmed ? `/browse?q=${encodeURIComponent(trimmed)}` : "/browse");
+  }
+
   return (
     <form
       action="/browse"
       method="get"
       role="search"
+      onSubmit={handleSubmit}
       className={cn(
         "flex w-full items-center gap-2 rounded-lg border border-border bg-surface p-1.5 pl-3 shadow-sm transition focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15",
         compact && "max-w-3xl",
@@ -37,6 +60,8 @@ export function SearchForm({
         id={id}
         name="q"
         type="search"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
         placeholder={placeholder}
         autoComplete="off"
         autoFocus={autoFocus}

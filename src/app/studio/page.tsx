@@ -3,6 +3,7 @@ import { Stagger, StaggerItem } from "@/components/shared/motion-ui";
 import { RequestMixDonut, RequestsBars } from "@/components/shared/overview-charts";
 import { buttonClass } from "@/components/ui/button";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Banknote, Clock, Heart, Inbox, Star } from "lucide-react";
 import { cn, formatPKR } from "@/lib/utils";
 import { AvailabilityForm } from "@/features/studio/components/availability-form";
@@ -18,6 +19,7 @@ function greeting() {
 }
 
 export default async function StudioOverviewPage() {
+  await connection();
   const talent = await requireTalent();
   const [stats, services, openBookings, trends, counts] = await Promise.all([
     getStudioStats(talent.id),

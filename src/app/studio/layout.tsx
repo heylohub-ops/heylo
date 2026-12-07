@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Eye } from "lucide-react";
 import { Container } from "@/components/shared/container";
 import { DashboardSkeleton } from "@/components/shared/dashboard-ui";
 import { ShaderBackdrop } from "@/components/shared/shader-backdrop";
@@ -10,6 +10,7 @@ import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { focusRing } from "@/components/ui/button";
 import { StudioNav } from "@/features/studio/components/studio-nav";
 import { LiveUpdates } from "@/features/studio/components/live-updates";
+
 import { getNewRequestCount, requireTalent } from "@/features/studio/queries";
 
 export const metadata: Metadata = {
@@ -64,7 +65,29 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
 /** Redirects anyone who isn't an approved creator, and keeps pages live. Renders no UI of its own. */
 async function StudioGate() {
   const talent = await requireTalent();
-  return <LiveUpdates talentId={talent.id} />;
+  return (
+    <>
+      <LiveUpdates talentId={talent.id} />
+      {talent.id === "preview-talent" ? <PreviewBanner /> : null}
+    </>
+  );
+}
+
+function PreviewBanner() {
+  return (
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm">
+      <p className="flex items-center gap-2 font-medium text-amber-800 dark:text-amber-200">
+        <Eye className="size-4 shrink-0" aria-hidden />
+        Studio preview — you&apos;re viewing a demo creator account. Changes and forms won&apos;t be saved.
+      </p>
+      <a
+        href={`/studio/preview/exit?next=/login`}
+        className="shrink-0 rounded-md border border-amber-500/40 bg-surface px-3 py-1.5 text-xs font-semibold text-fg transition hover:border-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+      >
+        Exit preview
+      </a>
+    </div>
+  );
 }
 
 async function RequestsBadge() {
