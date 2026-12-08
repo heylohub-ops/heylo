@@ -113,7 +113,7 @@ export function MessageStep({
         <Info className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
         <p className="text-[11px] leading-relaxed text-muted">
           <span className="font-semibold text-fg">Tip:</span> one specific memory makes the whole video land. You can
-          still edit the brief after placing the order by replying to your confirmation email.
+          message support from your order page if you need to change the brief after placing it.
         </p>
       </div>
 

@@ -9,7 +9,6 @@ import {
   Check,
   CheckCircle2,
   Clock,
-  Info,
   Mail,
   RefreshCw,
   ShieldCheck,
@@ -27,19 +26,23 @@ export function BookingConfirmation({
   order: BookingOrder;
   talent: BookingTalent;
 }) {
+  const awaitingPayment = order.status === "pending_payment";
   return (
     <div className="mx-auto max-w-2xl">
       <div className="rounded-3xl border border-border bg-surface p-6 text-center shadow-xl shadow-brand/5 sm:p-8">
         <span className="mx-auto grid size-16 place-items-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
           <CheckCircle2 className="size-9" aria-hidden />
         </span>
-        <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">Request sent</p>
+        <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
+          {awaitingPayment ? "Order placed" : "Request sent"}
+        </p>
         <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-fg sm:text-3xl">
-          {talent.firstName} has your brief.
+          {awaitingPayment ? "Almost there." : `${talent.firstName} has your brief.`}
         </h2>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
-          We&apos;ve sent a receipt to <span className="font-semibold text-fg">{order.email}</span>. You&apos;ll get
-          another email the moment your video is ready.
+          {awaitingPayment
+            ? `Your order is waiting for payment confirmation. Once it's confirmed, ${talent.firstName} gets your brief.`
+            : `${talent.firstName} will accept or decline soon. Track every step, and watch your video when it's ready, from your orders.`}
         </p>
 
         <div className="mt-6 rounded-2xl border border-border bg-surface-2/50 p-4 text-left">
@@ -79,28 +82,31 @@ export function BookingConfirmation({
         </div>
 
         <ol className="mt-6 grid gap-3 text-left sm:grid-cols-3">
-          <TimelineStep icon={Check} title="Brief sent" body="Done just now" active />
+          <TimelineStep
+            icon={Check}
+            title={awaitingPayment ? "Order placed" : "Brief sent"}
+            body="Done just now"
+            active
+          />
           <TimelineStep icon={Clock} title="Recording" body={`${talent.firstName} gets to work`} />
           <TimelineStep icon={Mail} title="Delivered" body={`By ${formatISODate(order.deliveryDate)}`} />
         </ol>
 
         <div className="mt-6 grid gap-2 sm:grid-cols-2">
-          <Link href={`/t/${talent.slug}`} className={buttonClass("primary", "w-full")}>
-            Back to {talent.firstName}
+          <Link href={`/orders/${order.id}`} className={buttonClass("primary", "w-full")}>
+            Track your order
             <ArrowRight className="size-4" aria-hidden />
           </Link>
-          <Link href="/categories" className={buttonClass("outline", "w-full")}>
-            Browse more stars
+          <Link href="/orders" className={buttonClass("outline", "w-full")}>
+            All my orders
           </Link>
         </div>
-
-        <div className="mt-5 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-left">
-          <Info className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
-          <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
-            <span className="font-semibold">Preview confirmation.</span> This demo doesn&apos;t take payment or send
-            emails, and no request was actually sent. In production this screen would follow a completed payment.
-          </p>
-        </div>
+        <Link
+          href={`/t/${talent.slug}`}
+          className="mt-3 inline-block text-xs font-semibold text-brand underline-offset-2 hover:underline"
+        >
+          Back to {talent.firstName}&apos;s profile
+        </Link>
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-3">

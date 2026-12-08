@@ -76,6 +76,12 @@ export type OrderDetail = OrderSummary & {
   };
 };
 
+/** PostgREST returns a one-to-one embed (reviews.booking_id is unique) as an object or null, not an array. */
+function toList<T>(value: T | T[] | null | undefined): T[] {
+  if (!value) return [];
+  return Array.isArray(value) ? value : [value];
+}
+
 type OrderListRow = {
   id: string;
   ref_code: string;
@@ -103,7 +109,8 @@ type OrderListRow = {
   profiles: { full_name: string | null } | null;
   occasions: { label: string } | null;
   deliveries: { id: string; is_current: boolean }[];
-  reviews: { id: string }[];
+  // One-to-one embed (reviews.booking_id is unique): PostgREST returns an object or null.
+  reviews: { id: string } | { id: string }[] | null;
 };
 
 const ACTIVE_STATUSES = new Set<BookingStatus>(["pending_payment", "paid", "accepted", "in_progress"]);
@@ -138,8 +145,8 @@ function mapOrderRows(rows: OrderListRow[]): OrderSummary[] {
     completedAt: r.completed_at,
     closedAt: r.closed_at,
     createdAt: r.created_at,
-    hasVideo: r.deliveries.some((d) => d.is_current),
-    hasReview: r.reviews.length > 0,
+    hasVideo: toList(r.deliveries).some((d) => d.is_current),
+    hasReview: toList(r.reviews).length > 0,
     talentId: r.talents?.id ?? "",
     talentName: r.talents?.display_name ?? "Creator",
     talentSlug: r.talents?.slug ?? "",
@@ -211,6 +218,15 @@ export async function getMyOrders(filter: OrderFilter, q?: string, requestedScop
   };
 }
 
+type OrderDetailReviewRow = {
+  id: string;
+  rating: number;
+  body: string | null;
+  reply: string | null;
+  replied_at: string | null;
+  created_at: string;
+};
+
 type OrderDetailRow = Omit<OrderListRow, "deliveries" | "reviews" | "talents"> & {
   customer_id: string;
   instructions: string;
@@ -222,14 +238,7 @@ type OrderDetailRow = Omit<OrderListRow, "deliveries" | "reviews" | "talents"> &
   decline_reason: string | null;
   talents: (NonNullable<OrderListRow["talents"]> & { user_id: string }) | null;
   deliveries: { id: string; storage_path: string; is_current: boolean }[];
-  reviews: {
-    id: string;
-    rating: number;
-    body: string | null;
-    reply: string | null;
-    replied_at: string | null;
-    created_at: string;
-  }[];
+  reviews: OrderDetailReviewRow | OrderDetailReviewRow[] | null;
   booking_events: {
     id: number;
     type: string;
@@ -269,7 +278,7 @@ export async function getOrderDetail(id: string): Promise<OrderDetail | null> {
   const r = bookingRes.data as unknown as OrderDetailRow | null;
   if (!r) return null;
 
-  const currentDelivery = r.deliveries.find((d) => d.is_current);
+  const currentDelivery = toList(r.deliveries).find((d) => d.is_current);
   let videoUrl: string | null = null;
   if (currentDelivery) {
     const signed = await supabase.storage.from("deliveries").createSignedUrl(currentDelivery.storage_path, 3600);
@@ -277,7 +286,7 @@ export async function getOrderDetail(id: string): Promise<OrderDetail | null> {
     videoUrl = signed.data?.signedUrl ?? null;
   }
 
-  const firstReview = r.reviews[0];
+  const firstReview = toList(r.reviews)[0];
   const events: OrderEvent[] = [...(r.booking_events ?? [])]
     .sort((a, b) => (a.created_at < b.created_at ? -1 : 1))
     .map((e) => ({

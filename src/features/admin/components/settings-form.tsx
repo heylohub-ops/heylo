@@ -50,6 +50,22 @@ export function PlatformSettingsForm({ settings }: { settings: PlatformSettings 
         hint="Hours after delivery during which a customer can open a dispute."
       />
 
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-surface p-4">
+        <input
+          type="checkbox"
+          name="testPaymentsEnabled"
+          defaultChecked={settings.testPaymentsEnabled}
+          className="mt-0.5 size-4 accent-[var(--brand)]"
+        />
+        <span>
+          <span className="block text-sm font-semibold text-fg">Test payments</span>
+          <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+            New orders are marked paid straight away (no money is taken) and go to the creator. Turn this off once a
+            real payment gateway is connected; orders will then wait in &ldquo;pending payment&rdquo;.
+          </span>
+        </span>
+      </label>
+
       {state?.error && <FormAlert>{state.error}</FormAlert>}
       {state?.message && <FormAlert tone="success">{state.message}</FormAlert>}
 

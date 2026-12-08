@@ -15,7 +15,7 @@ import { cn, formatPKR } from "@/lib/utils";
 import {
   formatISODate,
   occasionLabel,
-  PROMO_CODES,
+  type AppliedPromo,
   type BookingDraft,
   type BookingTalent,
   type BookingTotals,
@@ -33,11 +33,9 @@ export function OrderSummary({
   service: TalentService;
   draft: BookingDraft;
   totals: BookingTotals;
-  appliedPromo: string | null;
+  appliedPromo: AppliedPromo | null;
   className?: string;
 }) {
-  const promo = appliedPromo ? PROMO_CODES[appliedPromo] : undefined;
-
   return (
     <div className={cn("overflow-hidden rounded-2xl border border-border bg-surface shadow-xl shadow-brand/5", className)}>
       <div className="flex items-center gap-3 border-b border-border bg-surface-2/60 p-4">
@@ -80,18 +78,12 @@ export function OrderSummary({
           {draft.occasion && <SummaryRow label="Occasion" value={occasionLabel(draft.occasion)} />}
           {draft.recipientName.trim() && <SummaryRow label="For" value={draft.recipientName.trim()} />}
           {draft.deliveryDate && <SummaryRow label="Deliver by" value={formatISODate(draft.deliveryDate)} />}
-          {promo && (
-            <SummaryRow
-              label="Promo"
-              value={appliedPromo ?? ""}
-              accent
-            />
-          )}
+          {appliedPromo && <SummaryRow label="Promo" value={appliedPromo.code} accent />}
         </dl>
 
         <div className="mt-4 space-y-2 border-t border-border pt-4 text-sm">
           <PriceRow label="Video" value={formatPKR(totals.subtotal)} />
-          <PriceRow label="Service fee" value={formatPKR(totals.fee)} muted />
+          {totals.fee > 0 && <PriceRow label="Service fee" value={formatPKR(totals.fee)} muted />}
           {totals.discount > 0 && (
             <PriceRow label="Discount" value={`- ${formatPKR(totals.discount)}`} discount />
           )}
@@ -132,7 +124,7 @@ export function MobileOrderSummary({
   service: TalentService;
   draft: BookingDraft;
   totals: BookingTotals;
-  appliedPromo: string | null;
+  appliedPromo: AppliedPromo | null;
 }) {
   return (
     <details className="group mb-5 rounded-2xl border border-border bg-surface lg:hidden">
@@ -155,13 +147,15 @@ export function MobileOrderSummary({
           <span className="text-muted">{service.name}</span>
           <span className="font-semibold text-fg">{formatPKR(totals.subtotal)}</span>
         </div>
-        <div className="mt-1.5 flex items-center justify-between text-xs">
-          <span className="text-muted">Service fee</span>
-          <span className="font-semibold text-fg">{formatPKR(totals.fee)}</span>
-        </div>
+        {totals.fee > 0 && (
+          <div className="mt-1.5 flex items-center justify-between text-xs">
+            <span className="text-muted">Service fee</span>
+            <span className="font-semibold text-fg">{formatPKR(totals.fee)}</span>
+          </div>
+        )}
         {totals.discount > 0 && (
           <div className="mt-1.5 flex items-center justify-between text-xs">
-            <span className="text-muted">Discount ({appliedPromo})</span>
+            <span className="text-muted">Discount ({appliedPromo?.code})</span>
             <span className="font-semibold text-emerald-600 dark:text-emerald-400">
               - {formatPKR(totals.discount)}
             </span>

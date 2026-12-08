@@ -1,5 +1,6 @@
 -- DEV ONLY. Creates a few paid demo bookings so you can try Studio > Requests/Deliveries
--- before the fan booking flow exists. Run in the Supabase SQL editor. Never run in production.
+-- without placing orders through /book/<slug> (the real fan booking flow). Run in the Supabase
+-- SQL editor. Never run in production.
 --
 -- 1. Set the two values below.
 --      creator_slug   : the slug of an approved creator (talents.slug)

@@ -26,6 +26,8 @@ export type TalentService = {
   deliveryHours: number;
   includes: string[];
   popular?: boolean;
+  /** Urgent tier (delivered within the hour). */
+  isUrgent?: boolean;
 };
 
 export type TalentSample = {
@@ -34,6 +36,8 @@ export type TalentSample = {
   occasion: string;
   duration: string;
   posterUrl: string;
+  /** Playable file for real creator samples. */
+  videoUrl?: string;
 };
 
 export type TalentReview = {
@@ -61,6 +65,8 @@ export type TalentProfile = Talent & {
   reviewList: TalentReview[];
   ratingBreakdown: RatingBucket[];
   categoryProfile: CategoryProfile;
+  /** Supabase talents.id for real creators; absent for demo stars. */
+  talentId?: string;
 };
 
 type CategoryCopy = {
@@ -114,6 +120,12 @@ const categoryCopy: Record<CategorySlug, CategoryCopy> = {
     languages: ["Urdu", "English"],
   },
 };
+
+/** Default headline/languages for a category, used when a creator hasn't written their own. */
+export function getCategoryCopy(category: CategorySlug): { headline: string; languages: string[] } {
+  const copy = categoryCopy[category] ?? categoryCopy.creators;
+  return { headline: copy.headline, languages: copy.languages };
+}
 
 const sampleTemplates: Omit<TalentSample, "id" | "posterUrl">[] = [
   { title: "Birthday surprise for a superfan", occasion: "Birthday", duration: "0:38" },

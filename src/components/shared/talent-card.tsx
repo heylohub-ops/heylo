@@ -68,7 +68,9 @@ export function TalentCard({
           <span className="truncate">{talent.name}</span>
           {talent.verified && <BadgeCheck className="size-4 shrink-0 text-brand" aria-label="Verified" />}
         </p>
-        <p className="text-xs text-muted">{talent.categoryLabel} · Personal video</p>
+        <p className="text-xs text-muted">
+          {talent.categoryLabel} · {talent.demo ? "Demo profile" : "Personal video"}
+        </p>
         <div className="flex items-center justify-between text-sm">
           <span className="font-semibold text-fg">{formatPKR(talent.price)}</span>
           <span className="inline-flex items-center gap-1 text-xs text-muted">

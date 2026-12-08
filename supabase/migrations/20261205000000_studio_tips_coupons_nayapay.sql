@@ -1,7 +1,7 @@
 -- Studio additions: NayaPay payout option, booking tips, and creator coupon codes.
 
 -- 1. NayaPay payout method ------------------------------------------------------
-alter type public.payment_method add value if not exists 'nayapay';
+-- The 'nayapay' enum value is added in 20261204120000_payment_method_nayapay.sql (must commit first).
 
 alter table public.payout_accounts
   drop constraint if exists payout_accounts_method_check;

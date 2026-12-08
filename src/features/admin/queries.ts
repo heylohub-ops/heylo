@@ -708,6 +708,7 @@ export type PlatformSettings = {
   platformFeePct: number;
   autoCompleteHours: number;
   disputeWindowHours: number;
+  testPaymentsEnabled: boolean;
   updatedAt: string | null;
 };
 
@@ -715,16 +716,17 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("platform_settings")
-    .select("platform_fee_pct, auto_complete_hours, dispute_window_hours, updated_at")
+    .select("platform_fee_pct, auto_complete_hours, dispute_window_hours, test_payments_enabled, updated_at")
     .maybeSingle();
   if (error) console.error("getPlatformSettings failed", error);
   if (!data) {
-    return { platformFeePct: 20, autoCompleteHours: 72, disputeWindowHours: 72, updatedAt: null };
+    return { platformFeePct: 20, autoCompleteHours: 72, disputeWindowHours: 72, testPaymentsEnabled: true, updatedAt: null };
   }
   return {
     platformFeePct: Number(data.platform_fee_pct),
     autoCompleteHours: data.auto_complete_hours,
     disputeWindowHours: data.dispute_window_hours,
+    testPaymentsEnabled: Boolean(data.test_payments_enabled),
     updatedAt: data.updated_at,
   };
 }

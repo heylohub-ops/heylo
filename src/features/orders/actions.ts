@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { TALENTS_TAG } from "@/features/catalogue/queries";
 import { requireUser } from "@/features/auth/queries";
 import { toFieldErrors, type FormState } from "@/features/auth/schemas";
 import { createClient } from "@/lib/supabase/server";
@@ -126,6 +127,7 @@ export async function submitOrderReviewAction(_prev: FormState, formData: FormDa
   revalidatePath(`/orders/${bookingId}`);
   revalidatePath("/studio/reviews");
   if (slug) revalidatePath(`/t/${slug}`);
+  updateTag(TALENTS_TAG);
   return { message: existing ? "Review updated." : "Thanks! Your review is live." };
 }
 
