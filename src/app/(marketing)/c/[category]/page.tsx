@@ -12,8 +12,8 @@ import {
   categoryProfiles,
   getCategoryProfile,
   getCategoryStats,
-  getTalentsForCategory,
 } from "@/data/catalogue";
+import { getCatalogueTalentsForCategory } from "@/features/catalogue/queries";
 import { cn, formatPKR } from "@/lib/utils";
 import { CategoryIcon, categoryTone } from "@/features/catalogue/components/category-icon";
 import { CategoryTalentGrid } from "@/features/catalogue/components/category-grid";
@@ -43,8 +43,8 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   const profile = getCategoryProfile(category);
   if (!profile) notFound();
 
-  const stats = getCategoryStats(profile.slug);
-  const list = getTalentsForCategory(profile.slug);
+  const list = await getCatalogueTalentsForCategory(profile.slug);
+  const stats = getCategoryStats(profile.slug, list);
   const tone = categoryTone[profile.tone];
   const others = categoryProfiles.filter((item) => item.slug !== profile.slug).slice(0, 3);
 

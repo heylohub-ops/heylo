@@ -6,7 +6,8 @@ import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { Container } from "@/components/shared/container";
 import { buttonClass } from "@/components/ui/button";
 import { catalogueStats, categoryProfiles } from "@/data/catalogue";
-import { categories, talents, type CategorySlug } from "@/data/mock";
+import { categories, type CategorySlug } from "@/data/mock";
+import { getCatalogueTalents } from "@/features/catalogue/queries";
 import {
   BrowseExplorer,
   type BrowseSort,
@@ -59,6 +60,7 @@ async function BrowseContent({ searchParams }: { searchParams: BrowseSearchParam
     sort: SORT_KEYS.has(rawSort) ? rawSort : "featured",
   };
 
+  const talents = await getCatalogueTalents();
   const activeCategoryName =
     initial.category !== "all" ? categories.find((c) => c.slug === initial.category)?.name : null;
 

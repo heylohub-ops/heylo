@@ -148,6 +148,19 @@ stateDiagram-v2
     refunded --> [*]
 ```
 
+How the transitions are driven today:
+
+| Step | Who | How |
+|---|---|---|
+| Create order | Customer at `/book/<slug>` | `placeOrderAction` (`src/features/booking/actions.ts`) → `customer_create_booking()` RPC. Price, coupon, commission and delivery window are computed in SQL from the `services` row. |
+| `pending_payment → paid` | System | Until a gateway exists, `platform_settings.test_payments_enabled` (admin toggle in `/admin/settings`) makes the RPC record a `provider = 'test'` payment and mark the order paid right away. **Turn it off before launch.** With it off, orders stay `pending_payment` until a gateway webhook or an admin marks them paid. |
+| Accept / decline, deliver | Creator in `/studio/requests`, `/studio/deliveries` | `talent_respond_to_booking()`, `talent_deliver_booking()` |
+| Complete, dispute, cancel, review | Customer in `/orders/<id>` | `customer_complete_booking()`, `customer_dispute_booking()`, `customer_cancel_booking()`, `reviews` insert |
+| Expire / auto-complete | System | `run_booking_housekeeping()` every 15 min via pg_cron: unpaid > 1 h and overdue orders expire, delivered orders complete after `auto_complete_hours`. |
+| Refunds, dispute resolution | Admin in `/admin/bookings` | `updateBookingStatus` |
+
+The public site lists approved creators from Supabase (`src/features/catalogue/queries.ts`, cache tag `talents`) ahead of the demo catalogue in `src/data/mock.ts`. Demo stars are marked `demo: true` and can't be booked.
+
 - The allowed transitions are stored as **data** in `booking_transitions` and enforced by the `bookings_before_update` trigger. Changing the state machine means inserting or deleting rows in a migration, with no code change.
 - The trigger sets `paid_at`, `due_at = paid_at + delivery_minutes`, `accepted_at`, `delivered_at`, `completed_at` and `closed_at`.
 - Every status change writes a `booking_events` row (audit trail).

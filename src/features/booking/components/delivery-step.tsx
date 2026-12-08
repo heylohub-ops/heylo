@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Clock, Info, Mail, ShieldCheck, Zap } from "lucide-react";
+import { CalendarDays, Clock, Info, ShieldCheck, Zap } from "lucide-react";
 import { Field } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 import { formatISODate, type BookingDraft } from "../models";
@@ -94,32 +94,6 @@ export function DeliveryStep({
         </div>
       </div>
 
-      <div>
-        <div className="flex items-center gap-2">
-          <span className="grid size-8 place-items-center rounded-full bg-brand-soft/60 text-brand">
-            <Mail className="size-4" aria-hidden />
-          </span>
-          <div>
-            <p className="text-sm font-bold text-fg">Where should we send it?</p>
-            <p className="text-[11px] text-muted">Your receipt and private video link go here.</p>
-          </div>
-        </div>
-        <div className="mt-4">
-          <Field
-            label="Your email"
-            name="email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            placeholder="you@example.com"
-            value={draft.email}
-            onChange={(event) => update({ email: event.target.value })}
-            error={errors.email}
-            hint="We'll only use it for this order and delivery updates."
-          />
-        </div>
-      </div>
-
       <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-surface p-4">
         <input
           type="checkbox"
@@ -145,8 +119,8 @@ export function DeliveryStep({
           A note on timing
         </p>
         <p className="mt-1 text-[11px] leading-relaxed text-muted">
-          The delivery date is when your video should land in your inbox. Stars often deliver early — you&apos;ll get an
-          email the moment it&apos;s ready.
+          The delivery date is shared with your star as part of the brief. Stars often deliver early, and your video
+          appears in your HEYLO orders the moment it&apos;s ready.
         </p>
         {urgentAvailable && (
           <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-gold">

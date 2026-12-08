@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { TALENTS_TAG } from "@/features/catalogue/queries";
 import { toFieldErrors, type FormState } from "@/features/auth/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { z } from "zod";
@@ -98,6 +99,7 @@ export async function updateProfile(_prev: FormState, formData: FormData): Promi
   if (oldPaths.length) await supabase.storage.from("avatars").remove(oldPaths); // best effort
 
   revalidatePath("/studio", "layout");
+  updateTag(TALENTS_TAG);
   return { message: "Profile saved." };
 }
 
@@ -140,6 +142,7 @@ export async function saveService(_prev: FormState, formData: FormData): Promise
   }
 
   revalidatePath("/studio", "layout");
+  updateTag(TALENTS_TAG);
   return { message: urgent ? "Urgent service saved." : "Standard service saved." };
 }
 
@@ -167,6 +170,7 @@ export async function setAvailability(_prev: FormState, formData: FormData): Pro
   }
 
   revalidatePath("/studio", "layout");
+  updateTag(TALENTS_TAG);
   return { message: accepting ? "Status set to Active." : "Status set to Offline." };
 }
 
@@ -362,6 +366,7 @@ export async function completeSample(path: string, caption: string): Promise<For
     return { error: "We couldn't save that video. Please try again." };
   }
   revalidatePath("/studio/profile");
+  updateTag(TALENTS_TAG);
   return { message: "Sample added." };
 }
 
@@ -375,6 +380,7 @@ export async function deleteSample(formData: FormData) {
   const { data } = await supabase.from("talent_samples").delete().eq("id", id).eq("talent_id", talent.id).select("storage_path").maybeSingle();
   if (data?.storage_path) await supabase.storage.from("samples").remove([data.storage_path]); // best effort
   revalidatePath("/studio/profile");
+  updateTag(TALENTS_TAG);
 }
 
 // ---------------------------------------------------------------------------

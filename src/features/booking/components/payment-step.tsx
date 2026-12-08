@@ -1,13 +1,14 @@
 "use client";
 
-import { Check, Info, Lock, Mail, Pencil, ShieldCheck, Tag, X } from "lucide-react";
+import { Check, Info, Loader2, Lock, Pencil, ShieldCheck, Tag, X } from "lucide-react";
 import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field";
 import { cn, formatPKR } from "@/lib/utils";
 import {
+  formatISODate,
   PAYMENT_METHODS,
-  PROMO_CODES,
+  type AppliedPromo,
   type BookingDraft,
   type BookingTotals,
 } from "../models";
@@ -23,6 +24,8 @@ export function PaymentStep({
   onApplyPromo,
   onRemovePromo,
   promoError,
+  checkingPromo,
+  testPayments,
   onEditDelivery,
   firstName,
 }: {
@@ -30,12 +33,14 @@ export function PaymentStep({
   update: (patch: Partial<BookingDraft>) => void;
   errors: Record<string, string>;
   totals: BookingTotals;
-  appliedPromo: string | null;
+  appliedPromo: AppliedPromo | null;
   promoInput: string;
   onPromoInput: (value: string) => void;
   onApplyPromo: () => void;
   onRemovePromo: () => void;
   promoError: string;
+  checkingPromo: boolean;
+  testPayments: boolean;
   onEditDelivery: () => void;
   firstName: string;
 }) {
@@ -43,10 +48,12 @@ export function PaymentStep({
     <div className="space-y-7">
       <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2/50 p-3.5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <Mail className="size-4 shrink-0 text-brand" aria-hidden />
+          <Check className="size-4 shrink-0 text-brand" aria-hidden />
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Receipt to</p>
-            <p className="truncate text-xs font-semibold text-fg">{draft.email || "Add your email"}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Needed by</p>
+            <p className="truncate text-xs font-semibold text-fg">
+              {formatISODate(draft.deliveryDate) || "Pick a date"} · updates in your HEYLO orders
+            </p>
           </div>
         </div>
         <button
@@ -109,8 +116,8 @@ export function PaymentStep({
         </div>
         <p className="mt-2.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted">
           <Lock className="mt-0.5 size-3 shrink-0 text-brand" aria-hidden />
-          Card and wallet details are handled on a secure payment page after you place the order. This preview never
-          collects them.
+          Card and wallet details are handled on a secure payment page after you place the order. HEYLO never stores
+          them.
         </p>
       </fieldset>
 
@@ -121,9 +128,9 @@ export function PaymentStep({
             <div className="flex min-w-0 items-center gap-2">
               <Tag className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
               <div className="min-w-0">
-                <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">{appliedPromo}</p>
+                <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">{appliedPromo.code}</p>
                 <p className="truncate text-[10px] text-emerald-700/80 dark:text-emerald-300/80">
-                  {PROMO_CODES[appliedPromo]?.label}
+                  {appliedPromo.label}
                 </p>
               </div>
             </div>
@@ -158,8 +165,13 @@ export function PaymentStep({
               aria-describedby={promoError ? "promo-error" : undefined}
               className={cn(inputClass, "flex-1 uppercase placeholder:normal-case")}
             />
-            <button type="button" onClick={onApplyPromo} className={buttonClass("outline", "shrink-0")}>
-              Apply
+            <button
+              type="button"
+              onClick={onApplyPromo}
+              disabled={checkingPromo}
+              className={buttonClass("outline", "shrink-0")}
+            >
+              {checkingPromo ? <Loader2 className="size-4 animate-spin" aria-hidden /> : "Apply"}
             </button>
           </div>
         )}
@@ -170,7 +182,7 @@ export function PaymentStep({
         )}
         {!appliedPromo && !promoError && (
           <p className="mt-1.5 text-[11px] text-muted">
-            Try <span className="font-semibold text-fg">HEYLO10</span> for 10% off this preview.
+            Have a code from {firstName}? Add it here.
           </p>
         )}
       </div>
@@ -220,13 +232,15 @@ export function PaymentStep({
         )}
       </div>
 
-      <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5">
-        <Info className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
-        <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
-          <span className="font-semibold">Preview checkout.</span> This demo doesn&apos;t take payment, send emails or
-          charge a card. Placing the order shows you the confirmation experience.
-        </p>
-      </div>
+      {testPayments && (
+        <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5">
+          <Info className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+          <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
+            <span className="font-semibold">Test payments are on.</span> No card or wallet is charged. Your order is
+            marked paid and sent straight to {firstName}.
+          </p>
+        </div>
+      )}
 
       <p className="text-center text-[11px] text-muted">
         You&apos;ll pay <span className="font-semibold text-fg">{formatPKR(totals.total)}</span> today. Nothing else is

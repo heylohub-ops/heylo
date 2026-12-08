@@ -1,19 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Loader2, Lock, Mail } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
 import type { TalentService } from "@/data/talent-profile";
 import { formatPKR } from "@/lib/utils";
+import { checkCouponAction, placeOrderAction } from "../actions";
 import {
   calculateTotals,
   earliestDeliveryISO,
-  makeOrderCode,
   occasionLabel,
-  PROMO_CODES,
   serviceFor,
+  type AppliedPromo,
   type BookingDraft,
   type BookingOrder,
   type BookingTalent,
@@ -27,16 +27,19 @@ import { PaymentStep } from "./payment-step";
 import { StepProgress } from "./step-progress";
 
 const MIN_INSTRUCTIONS = 20;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const noopSubscribe = () => () => {};
+const draftKey = (slug: string) => `heylo:booking:${slug}`;
 
 export function BookingWizard({
   talent,
   services,
+  testPayments,
 }: {
   talent: BookingTalent;
   services: TalentService[];
+  testPayments: boolean;
 }) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const fallbackService = services.find((service) => service.popular)?.id ?? services[0].id;
   const requestedService = searchParams.get("service");
@@ -56,17 +59,18 @@ export function BookingWizard({
     pronunciation: "",
     avoid: "",
     deliveryDate: "",
-    email: "",
     allowShare: false,
     paymentMethod: "card",
     acceptTerms: false,
   });
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [appliedPromo, setAppliedPromo] = useState<string | null>(null);
+  const [appliedPromo, setAppliedPromo] = useState<AppliedPromo | null>(null);
   const [promoInput, setPromoInput] = useState("");
   const [promoError, setPromoError] = useState("");
-  const [placing, setPlacing] = useState(false);
+  const [checkingPromo, startPromoCheck] = useTransition();
+  const [placing, startPlacing] = useTransition();
+  const [submitError, setSubmitError] = useState("");
   const [order, setOrder] = useState<BookingOrder | null>(null);
 
   const headingRef = useRef<HTMLDivElement>(null);
@@ -74,9 +78,27 @@ export function BookingWizard({
 
   const service = serviceFor(services, draft.serviceId);
   const totals = useMemo(
-    () => calculateTotals(service.price, appliedPromo),
+    () => calculateTotals(service.price, appliedPromo?.percentOff ?? null),
     [service.price, appliedPromo],
   );
+
+  // A visitor who filled the wizard signed out comes back here after login: restore their brief
+  // and jump to the final step.
+  useEffect(() => {
+    const saved = window.sessionStorage.getItem(draftKey(talent.slug));
+    if (!saved) return;
+    window.sessionStorage.removeItem(draftKey(talent.slug));
+    try {
+      const restored = JSON.parse(saved) as { draft: BookingDraft; promo: AppliedPromo | null };
+      if (!services.some((item) => item.id === restored.draft.serviceId)) return;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-off restore from sessionStorage after login
+      setDraft(restored.draft);
+      setAppliedPromo(restored.promo);
+      setStep(3);
+    } catch {
+      // Ignore a malformed draft.
+    }
+  }, [talent.slug, services]);
 
   // Dates depend on "now", so they only exist on the client. The server snapshot is
   // empty and React fills it in after hydration, avoiding a mismatch on the static shell.
@@ -120,7 +142,6 @@ export function BookingWizard({
       if (!draft.deliveryDate) next.deliveryDate = "Choose the date you need it by.";
       else if (draft.deliveryDate < earliest)
         next.deliveryDate = "This date is sooner than your star can deliver. Pick a later date.";
-      if (!EMAIL_RE.test(draft.email.trim())) next.email = "Enter a valid email for your receipt and video link.";
     }
 
     if (index === 3 && !draft.acceptTerms) {
@@ -131,7 +152,7 @@ export function BookingWizard({
   }
 
   function focusError(nextErrors: Record<string, string>) {
-    const order: string[] = ["recipientName", "occasion", "instructions", "deliveryDate", "email", "acceptTerms"];
+    const order: string[] = ["recipientName", "occasion", "instructions", "deliveryDate", "acceptTerms"];
     const first = order.find((key) => nextErrors[key]);
     if (!first) return;
     const selector =
@@ -172,12 +193,15 @@ export function BookingWizard({
       setPromoError("Enter a promo code first.");
       return;
     }
-    if (!PROMO_CODES[code]) {
-      setPromoError("That code isn't valid. Try HEYLO10.");
-      return;
-    }
-    setAppliedPromo(code);
-    setPromoError("");
+    startPromoCheck(async () => {
+      const result = await checkCouponAction(talent.talentId, code);
+      if (!result.ok) {
+        setPromoError(result.error);
+        return;
+      }
+      setAppliedPromo({ code: result.code, label: result.label, percentOff: result.percentOff });
+      setPromoError("");
+    });
   }
 
   function removePromo() {
@@ -194,19 +218,52 @@ export function BookingWizard({
       return;
     }
 
-    setPlacing(true);
-    window.setTimeout(() => {
+    setSubmitError("");
+    startPlacing(async () => {
+      const result = await placeOrderAction({
+        serviceId: draft.serviceId,
+        occasion: draft.occasion as Exclude<BookingDraft["occasion"], "">,
+        recipientName: draft.recipientName,
+        fromName: draft.fromName,
+        isGift: draft.isGift,
+        instructions: draft.instructions,
+        tone: draft.tone,
+        pronunciation: draft.pronunciation,
+        avoid: draft.avoid,
+        deliveryDate: draft.deliveryDate,
+        allowShare: draft.allowShare,
+        couponCode: appliedPromo?.code ?? "",
+        acceptTerms: draft.acceptTerms as true,
+      });
+
+      if (!result.ok) {
+        if (result.needsAuth) {
+          window.sessionStorage.setItem(
+            draftKey(talent.slug),
+            JSON.stringify({ draft, promo: appliedPromo }),
+          );
+          const back = `/book/${talent.slug}?service=${encodeURIComponent(draft.serviceId)}`;
+          router.push(`/login?next=${encodeURIComponent(back)}`);
+          return;
+        }
+        if (result.fieldErrors && Object.keys(result.fieldErrors).length) {
+          setErrors(result.fieldErrors);
+        }
+        setSubmitError(result.error ?? "We couldn't place your order. Please try again.");
+        return;
+      }
+
       setOrder({
-        code: makeOrderCode(),
-        total: totals.total,
-        email: draft.email.trim(),
+        id: result.id,
+        code: result.refCode,
+        total: result.total,
+        status: result.status,
         deliveryDate: draft.deliveryDate,
         serviceName: service.name,
         occasion: occasionLabel(draft.occasion) || "Something special",
         recipientName: draft.recipientName.trim(),
       });
-      setPlacing(false);
-    }, 1200);
+    });
   }
 
   if (order) {
@@ -289,6 +346,8 @@ export function BookingWizard({
                   onApplyPromo={applyPromo}
                   onRemovePromo={removePromo}
                   promoError={promoError}
+                  checkingPromo={checkingPromo}
+                  testPayments={testPayments}
                   onEditDelivery={() => goTo(2)}
                   firstName={talent.firstName}
                 />
@@ -339,10 +398,15 @@ export function BookingWizard({
                     ) : (
                       <>
                         <Lock className="size-4" aria-hidden />
-                        Pay {formatPKR(totals.total)}
+                        {testPayments ? `Place order · ${formatPKR(totals.total)}` : `Pay ${formatPKR(totals.total)}`}
                       </>
                     )}
                   </button>
+                )}
+                {submitError && (
+                  <p role="alert" className="max-w-sm text-xs text-red-500 sm:text-right">
+                    {submitError}
+                  </p>
                 )}
                 <p className="text-[11px] text-muted sm:text-right">
                   {step < 3 ? "No payment until the final step." : "You can review the brief after placing the order."}

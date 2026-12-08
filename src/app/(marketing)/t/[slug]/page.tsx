@@ -23,12 +23,8 @@ import { SectionHeading } from "@/components/shared/section-heading";
 import { TalentCard } from "@/components/shared/talent-card";
 import { buttonClass } from "@/components/ui/button";
 import { CategoryIcon, categoryTone } from "@/features/catalogue/components/category-icon";
-import {
-  getRelatedTalents,
-  getTalentProfile,
-  talentProfileSlugs,
-  type TalentProfile,
-} from "@/data/talent-profile";
+import { getRelatedTalents, talentProfileSlugs, type TalentProfile } from "@/data/talent-profile";
+import { getPublicTalentProfile, getTalentAvailability } from "@/features/catalogue/queries";
 import { cn, formatPKR } from "@/lib/utils";
 
 type TalentPageProps = { params: Promise<{ slug: string }> };
@@ -39,7 +35,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: TalentPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const profile = getTalentProfile(slug);
+  const profile = await getPublicTalentProfile(slug);
   if (!profile) return { title: "Star not found | HEYLO" };
 
   const description = `Book ${profile.name} for a personalised video — ${profile.headline.toLowerCase()}. From ${formatPKR(profile.price)} on HEYLO.`;
@@ -57,8 +53,9 @@ export async function generateMetadata({ params }: TalentPageProps): Promise<Met
 
 export default async function TalentProfilePage({ params }: TalentPageProps) {
   const { slug } = await params;
-  const profile = getTalentProfile(slug);
+  const profile = await getPublicTalentProfile(slug);
   if (!profile) notFound();
+  const bookable = profile.demo ? false : (await getTalentAvailability(slug)).accepting;
 
   const category = profile.categoryProfile;
   const tone = categoryTone[category.tone];
@@ -68,19 +65,19 @@ export default async function TalentProfilePage({ params }: TalentPageProps) {
     <>
       <ProfileHero profile={profile} tone={tone} />
 
-      <MobileBookBar profile={profile} />
+      <MobileBookBar profile={profile} bookable={bookable} />
 
       <section className="py-9 sm:py-12">
         <Container>
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
             <div className="min-w-0 space-y-10">
               <AboutSection profile={profile} />
-              <ServicesSection profile={profile} />
-              <SamplesSection profile={profile} />
+              <ServicesSection profile={profile} bookable={bookable} />
+              {profile.samples.length > 0 && <SamplesSection profile={profile} />}
               <ReviewsSection profile={profile} />
             </div>
             <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-              <BookingCard profile={profile} />
+              <BookingCard profile={profile} bookable={bookable} />
               <TrustCard />
             </aside>
           </div>
@@ -227,7 +224,12 @@ function ProfileHero({
             hint="Completed requests"
           />
           <ProfileStat icon={Clock} label="Replies in" value={`${profile.responseHours}h`} hint="Typical response" />
-          <ProfileStat icon={Repeat2} label="Repeat fans" value={`${profile.repeatFanPct}%`} hint="Come back for more" />
+          <ProfileStat
+            icon={Repeat2}
+            label="Repeat fans"
+            value={profile.repeatFanPct ? `${profile.repeatFanPct}%` : "New"}
+            hint={profile.repeatFanPct ? "Come back for more" : "Just joined HEYLO"}
+          />
         </div>
       </Container>
     </section>
@@ -257,7 +259,28 @@ function ProfileStat({
   );
 }
 
-function MobileBookBar({ profile }: { profile: TalentProfile }) {
+/** Why a profile can't be booked, or null when it can. */
+function unavailableReason(profile: TalentProfile, bookable: boolean): string | null {
+  if (bookable) return null;
+  if (profile.demo) return "Demo star · not bookable";
+  return "Not taking requests right now";
+}
+
+function UnavailableBadge({ label, className }: { label: string; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center justify-center rounded-xl border border-border bg-surface-2 px-4 py-2.5 text-sm font-semibold text-muted",
+        className,
+      )}
+    >
+      {label}
+    </span>
+  );
+}
+
+function MobileBookBar({ profile, bookable }: { profile: TalentProfile; bookable: boolean }) {
+  const reason = unavailableReason(profile, bookable);
   return (
     <div className="sticky top-16 z-40 border-b border-border/60 bg-surface/95 backdrop-blur lg:hidden">
       <Container className="flex items-center justify-between gap-3 py-3">
@@ -266,10 +289,14 @@ function MobileBookBar({ profile }: { profile: TalentProfile }) {
           <p className="text-lg font-extrabold tracking-tight text-fg">{formatPKR(profile.price)}</p>
           <p className="text-[11px] text-muted">Delivered in {profile.deliveryHours}h</p>
         </div>
-        <Link href={`/book/${profile.slug}`} className={buttonClass("primary", "shrink-0")}>
-          Book a video
-          <ArrowRight className="size-4" aria-hidden />
-        </Link>
+        {reason ? (
+          <UnavailableBadge label={reason} className="shrink-0 text-xs" />
+        ) : (
+          <Link href={`/book/${profile.slug}`} className={buttonClass("primary", "shrink-0")}>
+            Book a video
+            <ArrowRight className="size-4" aria-hidden />
+          </Link>
+        )}
       </Container>
     </div>
   );
@@ -301,7 +328,7 @@ function AboutSection({ profile }: { profile: TalentProfile }) {
   );
 }
 
-function ServicesSection({ profile }: { profile: TalentProfile }) {
+function ServicesSection({ profile, bookable }: { profile: TalentProfile; bookable: boolean }) {
   return (
     <section id="services" aria-labelledby="services-title" className="scroll-mt-24">
       <SectionHeading
@@ -342,13 +369,15 @@ function ServicesSection({ profile }: { profile: TalentProfile }) {
               <div className="shrink-0 sm:text-right">
                 <p className="text-xl font-extrabold tracking-tight text-fg">{formatPKR(service.price)}</p>
                 <p className="mt-0.5 text-xs text-muted">Delivered in {service.deliveryHours}h</p>
-                <Link
-                  href={`/book/${profile.slug}?service=${service.id}`}
-                  className={buttonClass(service.popular ? "primary" : "outline", "mt-3 w-full sm:w-auto")}
-                >
-                  Book this
-                  <ArrowRight className="size-4" aria-hidden />
-                </Link>
+                {bookable ? (
+                  <Link
+                    href={`/book/${profile.slug}?service=${service.id}`}
+                    className={buttonClass(service.popular ? "primary" : "outline", "mt-3 w-full sm:w-auto")}
+                  >
+                    Book this
+                    <ArrowRight className="size-4" aria-hidden />
+                  </Link>
+                ) : null}
               </div>
             </div>
           </li>
@@ -373,25 +402,43 @@ function SamplesSection({ profile }: { profile: TalentProfile }) {
             className="group overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"
           >
             <div className="relative aspect-[4/3] overflow-hidden bg-surface-2">
-              <Image
-                src={sample.posterUrl}
-                alt=""
-                fill
-                sizes="(max-width: 640px) 100vw, 33vw"
-                className="object-cover transition duration-500 group-hover:scale-105"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" aria-hidden />
+              {sample.videoUrl ? (
+                <video
+                  src={sample.videoUrl}
+                  poster={sample.posterUrl}
+                  controls
+                  preload="metadata"
+                  playsInline
+                  className="size-full object-cover"
+                />
+              ) : (
+                <>
+                  <Image
+                    src={sample.posterUrl}
+                    alt=""
+                    fill
+                    sizes="(max-width: 640px) 100vw, 33vw"
+                    className="object-cover transition duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" aria-hidden />
+                </>
+              )}
               <span className="absolute left-2.5 top-2.5 rounded-full bg-white/90 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-black">
                 Sample
               </span>
-              <span className="absolute right-2.5 top-2.5 rounded-full bg-black/55 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur">
-                {sample.duration}
-              </span>
-              <div className="absolute inset-x-3 bottom-3 text-white">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-white/70">{sample.occasion}</p>
-                <p className="mt-0.5 text-sm font-bold leading-snug">{sample.title}</p>
-              </div>
+              {sample.duration && (
+                <span className="absolute right-2.5 top-2.5 rounded-full bg-black/55 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur">
+                  {sample.duration}
+                </span>
+              )}
+              {!sample.videoUrl && (
+                <div className="absolute inset-x-3 bottom-3 text-white">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-white/70">{sample.occasion}</p>
+                  <p className="mt-0.5 text-sm font-bold leading-snug">{sample.title}</p>
+                </div>
+              )}
             </div>
+            {sample.videoUrl && <p className="px-3 py-2.5 text-sm font-semibold text-fg">{sample.title}</p>}
           </li>
         ))}
       </ul>
@@ -438,6 +485,11 @@ function ReviewsSection({ profile }: { profile: TalentProfile }) {
           </ul>
         </div>
 
+        {profile.reviewList.length === 0 && (
+          <p className="rounded-2xl border border-dashed border-border bg-surface p-5 text-sm text-muted">
+            No reviews yet. Be the first to book {profile.firstName} and share how it went.
+          </p>
+        )}
         <ul className="grid gap-4 sm:grid-cols-2">
           {profile.reviewList.map((review) => (
             <li key={review.id} className="flex flex-col rounded-2xl border border-border bg-surface p-5">
@@ -466,7 +518,8 @@ function ReviewsSection({ profile }: { profile: TalentProfile }) {
   );
 }
 
-function BookingCard({ profile }: { profile: TalentProfile }) {
+function BookingCard({ profile, bookable }: { profile: TalentProfile; bookable: boolean }) {
+  const reason = unavailableReason(profile, bookable);
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-xl shadow-brand/5">
       <div className="border-b border-border bg-surface-2/50 p-5">
@@ -478,10 +531,26 @@ function BookingCard({ profile }: { profile: TalentProfile }) {
       </div>
 
       <div className="p-5">
-        <Link href={`/book/${profile.slug}`} className={buttonClass("primary", "w-full")}>
-          Book a video
-          <ArrowRight className="size-4" aria-hidden />
-        </Link>
+        {reason ? (
+          <div>
+            <UnavailableBadge label={reason} className="w-full" />
+            <p className="mt-2 text-xs leading-relaxed text-muted">
+              {profile.demo
+                ? "This profile is part of our demo catalogue. Browse real HEYLO creators to place an order."
+                : `${profile.firstName} has paused new requests. Check back soon.`}
+            </p>
+            {profile.demo && (
+              <Link href="/browse" className={buttonClass("outline", "mt-3 w-full")}>
+                Browse creators
+              </Link>
+            )}
+          </div>
+        ) : (
+          <Link href={`/book/${profile.slug}`} className={buttonClass("primary", "w-full")}>
+            Book a video
+            <ArrowRight className="size-4" aria-hidden />
+          </Link>
+        )}
 
         <ul className="mt-4 space-y-2.5 text-sm text-muted">
           {["Made just for your moment", "One revision included", "Secure PKR checkout"].map((item) => (

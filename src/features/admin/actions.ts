@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { TALENTS_TAG } from "@/features/catalogue/queries";
 import { toFieldErrors, type FormState } from "@/features/auth/schemas";
 import type { BookingStatus } from "@/features/studio/queries";
 import { createClient } from "@/lib/supabase/server";
@@ -56,6 +57,7 @@ export async function decideTalent(formData: FormData) {
   if (roleError) console.error("decideTalent: role update failed", roleError);
 
   revalidatePath("/admin", "layout");
+  updateTag(TALENTS_TAG);
 }
 
 export async function updateCreatorControls(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -89,6 +91,7 @@ export async function updateCreatorControls(_prev: FormState, formData: FormData
   }
 
   revalidatePath("/admin", "layout");
+  updateTag(TALENTS_TAG);
   revalidatePath("/studio", "layout");
   return { message: "Creator settings saved." };
 }
@@ -345,6 +348,7 @@ export async function updatePlatformSettings(_prev: FormState, formData: FormDat
     autoCompleteHours: text(formData, "autoCompleteHours"),
     disputeWindowHours: text(formData, "disputeWindowHours"),
   };
+  const testPaymentsEnabled = formData.get("testPaymentsEnabled") === "on";
   const parsed = platformSettingsSchema.safeParse(values);
   if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
 
@@ -355,6 +359,7 @@ export async function updatePlatformSettings(_prev: FormState, formData: FormDat
       platform_fee_pct: parsed.data.platformFeePct,
       auto_complete_hours: parsed.data.autoCompleteHours,
       dispute_window_hours: parsed.data.disputeWindowHours,
+      test_payments_enabled: testPaymentsEnabled,
     },
     { onConflict: "id" },
   );
@@ -366,5 +371,6 @@ export async function updatePlatformSettings(_prev: FormState, formData: FormDat
 
   revalidatePath("/admin/settings");
   revalidatePath("/studio/services");
+  updateTag("platform-settings");
   return { message: "Platform settings saved." };
 }

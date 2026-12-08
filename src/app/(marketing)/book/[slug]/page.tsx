@@ -14,9 +14,15 @@ import {
 } from "lucide-react";
 import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { Container } from "@/components/shared/container";
-import { getTalentProfile, talentProfileSlugs } from "@/data/talent-profile";
+import { talentProfileSlugs, type TalentProfile } from "@/data/talent-profile";
+import {
+  getPublicTalentProfile,
+  getTalentAvailability,
+  getTestPaymentsEnabled,
+} from "@/features/catalogue/queries";
 import { BookingWizard } from "@/features/booking/components/booking-wizard";
 import type { BookingTalent } from "@/features/booking/models";
+import { buttonClass } from "@/components/ui/button";
 import { formatPKR } from "@/lib/utils";
 
 type BookPageProps = { params: Promise<{ slug: string }> };
@@ -27,7 +33,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: BookPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const profile = getTalentProfile(slug);
+  const profile = await getPublicTalentProfile(slug);
   if (!profile) return { title: "Booking not found | HEYLO" };
 
   return {
@@ -39,11 +45,14 @@ export async function generateMetadata({ params }: BookPageProps): Promise<Metad
 
 export default async function BookPage({ params }: BookPageProps) {
   const { slug } = await params;
-  const profile = getTalentProfile(slug);
+  const profile = await getPublicTalentProfile(slug);
   if (!profile) notFound();
 
   const category = profile.categoryProfile;
-  const talent: BookingTalent = {
+  const accepting = profile.talentId ? (await getTalentAvailability(slug)).accepting : false;
+  const testPayments = await getTestPaymentsEnabled();
+  const talent: BookingTalent | null = profile.talentId && accepting ? {
+    talentId: profile.talentId,
     slug: profile.slug,
     name: profile.name,
     firstName: profile.firstName,
@@ -55,7 +64,7 @@ export default async function BookPage({ params }: BookPageProps) {
     price: profile.price,
     verified: profile.verified,
     urgentAvailable: profile.urgentAvailable,
-  };
+  } : null;
 
   return (
     <>
@@ -160,9 +169,13 @@ export default async function BookPage({ params }: BookPageProps) {
 
       <section className="py-8 sm:py-10">
         <Container>
-          <Suspense fallback={<BookingFallback />}>
-            <BookingWizard talent={talent} services={profile.services} />
-          </Suspense>
+          {talent ? (
+            <Suspense fallback={<BookingFallback />}>
+              <BookingWizard talent={talent} services={profile.services} testPayments={testPayments} />
+            </Suspense>
+          ) : (
+            <NotBookable profile={profile} />
+          )}
         </Container>
       </section>
     </>
@@ -179,6 +192,29 @@ function BookingFallback() {
           <div className="h-[30rem] animate-pulse rounded-2xl border border-border bg-surface" />
         </div>
         <div className="hidden h-96 animate-pulse rounded-2xl border border-border bg-surface lg:block" />
+      </div>
+    </div>
+  );
+}
+
+function NotBookable({ profile }: { profile: TalentProfile }) {
+  return (
+    <div className="mx-auto max-w-xl rounded-2xl border border-border bg-surface p-6 text-center sm:p-8">
+      <h2 className="text-xl font-extrabold tracking-tight text-fg">
+        {profile.demo ? "This is a demo profile" : `${profile.firstName} isn't taking requests right now`}
+      </h2>
+      <p className="mt-2 text-sm leading-relaxed text-muted">
+        {profile.demo
+          ? "Demo stars show what HEYLO looks like, but they can't be booked. Browse real creators to place an order."
+          : `${profile.firstName} has paused new requests. Check back soon, or find another creator.`}
+      </p>
+      <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
+        <Link href="/browse" className={buttonClass("primary")}>
+          Browse creators
+        </Link>
+        <Link href={`/t/${profile.slug}`} className={buttonClass("outline")}>
+          Back to profile
+        </Link>
       </div>
     </div>
   );

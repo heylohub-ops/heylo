@@ -30,6 +30,8 @@ export interface Talent {
   deliveryHours: number;
   verified: boolean;
   urgentAvailable: boolean;
+  /** Placeholder star from the demo catalogue: shown on the site but can't be booked. */
+  demo?: boolean;
 }
 
 export interface Review {
@@ -60,7 +62,7 @@ export const categories: Category[] = [
 
 const avatar = (n: number) => `https://i.pravatar.cc/600?img=${n}`;
 
-export const talents: Talent[] = [
+const demoTalents: Omit<Talent, "demo">[] = [
   { id: "t1", slug: "aryan-khan", name: "Aryan Khan", category: "actors", categoryLabel: "Actors", avatarUrl: avatar(12), price: 15000, rating: 4.9, reviewCount: 214, deliveryHours: 72, verified: true, urgentAvailable: true },
   { id: "t2", slug: "zara-noor", name: "Zara Noor", category: "actors", categoryLabel: "Actors", avatarUrl: avatar(47), price: 18000, rating: 4.9, reviewCount: 188, deliveryHours: 48, verified: true, urgentAvailable: false },
   { id: "t3", slug: "rayyan-ali", name: "Rayyan Ali", category: "singers", categoryLabel: "Singers", avatarUrl: avatar(33), price: 12000, rating: 4.8, reviewCount: 96, deliveryHours: 72, verified: true, urgentAvailable: true },
@@ -89,6 +91,8 @@ export const talents: Talent[] = [
   { id: "t24", slug: "adeel-rizvi", name: "Adeel Rizvi", category: "hosts", categoryLabel: "Hosts", avatarUrl: avatar(64), price: 13000, rating: 4.8, reviewCount: 141, deliveryHours: 48, verified: true, urgentAvailable: true },
   { id: "t25", slug: "farah-nadeem", name: "Farah Nadeem", category: "hosts", categoryLabel: "Hosts", avatarUrl: avatar(48), price: 10000, rating: 4.7, reviewCount: 79, deliveryHours: 72, verified: true, urgentAvailable: false },
 ];
+
+export const talents: Talent[] = demoTalents.map((talent) => ({ ...talent, demo: true }));
 
 export const topTen = talents; // ranked order for the spotlight section
 

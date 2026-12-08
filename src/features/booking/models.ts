@@ -29,11 +29,14 @@ export type BookingTalent = Pick<
   | "price"
   | "verified"
   | "urgentAvailable"
->;
+> & {
+  /** Supabase talents.id. Orders can only be placed with real creators. */
+  talentId: string;
+};
 
 export type OccasionId =
   | "birthday"
-  | "love"
+  | "love_celebrations"
   | "motivation"
   | "just_because"
   | "eid"
@@ -55,16 +58,17 @@ export type BookingDraft = {
   pronunciation: string;
   avoid: string;
   deliveryDate: string;
-  email: string;
   allowShare: boolean;
   paymentMethod: PaymentMethodId;
   acceptTerms: boolean;
 };
 
 export type BookingOrder = {
+  id: string;
   code: string;
   total: number;
-  email: string;
+  /** "paid" when the order went straight to the creator, "pending_payment" otherwise. */
+  status: string;
   deliveryDate: string;
   serviceName: string;
   occasion: string;
@@ -73,7 +77,7 @@ export type BookingOrder = {
 
 export const OCCASIONS: { id: OccasionId; label: string; icon: LucideIcon }[] = [
   { id: "birthday", label: "Birthday", icon: Cake },
-  { id: "love", label: "Love & celebrations", icon: Heart },
+  { id: "love_celebrations", label: "Love & celebrations", icon: Heart },
   { id: "motivation", label: "Motivation", icon: Zap },
   { id: "just_because", label: "Just because", icon: Sparkles },
   { id: "eid", label: "Eid", icon: Moon },
@@ -100,12 +104,8 @@ export const PAYMENT_METHODS: {
   { id: "bank", label: "Bank transfer", description: "IBFT from any Pakistani bank", icon: Landmark },
 ];
 
-export const SERVICE_FEE_PCT = 5;
-
-export const PROMO_CODES: Record<string, { label: string; percentOff?: number; amountOff?: number }> = {
-  HEYLO10: { label: "10% off your first video", percentOff: 10 },
-  FIRSTLOVE: { label: "PKR 500 off", amountOff: 500 },
-};
+/** A creator coupon the customer applied. The server re-checks it when the order is placed. */
+export type AppliedPromo = { code: string; label: string; percentOff: number };
 
 export type BookingTotals = {
   subtotal: number;
@@ -114,13 +114,13 @@ export type BookingTotals = {
   total: number;
 };
 
-export function calculateTotals(price: number, promoCode: string | null): BookingTotals {
-  const promo = promoCode ? PROMO_CODES[promoCode] : undefined;
-  let discount = 0;
-  if (promo?.percentOff) discount = Math.round((price * promo.percentOff) / 100);
-  else if (promo?.amountOff) discount = Math.min(promo.amountOff, price);
-
-  const fee = Math.round((price * SERVICE_FEE_PCT) / 100);
+/**
+ * Preview of what the customer will pay. Mirrors customer_create_booking() in SQL, which is
+ * the source of truth: no customer fee at launch, coupon discount rounded to whole PKR.
+ */
+export function calculateTotals(price: number, percentOff: number | null): BookingTotals {
+  const discount = percentOff ? Math.min(price, Math.round((price * percentOff) / 100)) : 0;
+  const fee = 0;
   return { subtotal: price, fee, discount, total: Math.max(0, price + fee - discount) };
 }
 
@@ -159,8 +159,4 @@ export function formatISODate(iso: string): string {
     day: "numeric",
     month: "short",
   }).format(new Date(year, month - 1, day, 12));
-}
-
-export function makeOrderCode(): string {
-  return `HYL-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 }

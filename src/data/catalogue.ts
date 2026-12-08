@@ -134,8 +134,7 @@ export function getTalentsForCategory(slug: CategorySlug): Talent[] {
   return talents.filter((talent) => talent.category === slug);
 }
 
-export function getCategoryStats(slug: CategorySlug) {
-  const list = getTalentsForCategory(slug);
+export function getCategoryStats(slug: CategorySlug, list: Talent[] = getTalentsForCategory(slug)) {
   const prices = list.map((talent) => talent.price);
   return {
     stars: list.length,
