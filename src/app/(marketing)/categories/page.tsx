@@ -49,7 +49,7 @@ export default function CategoriesPage() {
               <SearchForm id="categories-search" className="mt-5 max-w-xl" placeholder="Search every category" />
 
               <div className="mt-4 flex flex-wrap items-center gap-2">
-                <Link href="/saved" className={buttonClass("outline", "h-9 text-xs")}>
+                <Link href="/account/favourites" className={buttonClass("outline", "h-9 text-xs")}>
                   View your favourites
                 </Link>
                 <Link href="/#how-it-works" className={buttonClass("primary", "h-9 text-xs")}>
@@ -101,7 +101,7 @@ export default function CategoriesPage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Link
-                  href="/saved"
+                  href="/account/favourites"
                   className="inline-flex h-10 items-center gap-1.5 rounded-md bg-white px-4 text-sm font-bold text-brand transition hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand dark:focus-visible:ring-slate-950"
                 >
                   View favourites

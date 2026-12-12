@@ -37,7 +37,7 @@ export type AccountBookingOption = {
 
 export async function getAccountSettings() {
   await connection();
-  const user = await requireUser("/settings");
+  const user = await requireUser("/account/profile");
   const supabase = await createClient();
 
   const [profileRes, talentRes, ticketsRes, bookingsRes] = await Promise.all([

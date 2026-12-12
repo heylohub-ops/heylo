@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
+import { OrderActivity, OrderTracker } from "@/components/shared/order-tracker";
 import { focusRing } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field";
 import { BookingStatusBadge } from "@/features/studio/components/booking-ui";
@@ -172,6 +173,8 @@ export function AdminBookingsExplorer({
                   <span className="ml-auto text-xs text-muted">Created {formatDate(b.createdAt)}</span>
                 </div>
 
+                <OrderTracker variant="compact" order={b} events={b.events} creatorName={b.talentName} audience="admin" />
+
                 <div className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
                   <div>
                     <p className="text-xs text-muted">Customer</p>
@@ -225,25 +228,9 @@ export function AdminBookingsExplorer({
                     <summary className="cursor-pointer text-xs font-semibold text-muted hover:text-fg">
                       Booking history ({b.events.length} events)
                     </summary>
-                    <ul className="mt-2.5 space-y-1.5 text-xs">
-                      {b.events.map((ev) => (
-                        <li key={ev.id} className="flex flex-wrap items-center gap-2 text-muted">
-                          <span className="tabular-nums">{formatDate(ev.createdAt)}</span>
-                          <span className="font-medium text-fg">
-                            {ev.type === "status_changed"
-                              ? `${ev.fromStatus ?? "?"} → ${ev.toStatus ?? "?"}`
-                              : ev.type === "note"
-                                ? `Note: ${ev.note ?? ""}`
-                                : `Created (${ev.toStatus ?? ""})`}
-                          </span>
-                          {ev.isInternal && (
-                            <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand">
-                              Internal
-                            </span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="mt-3">
+                      <OrderActivity events={b.events} audience="admin" creatorName={b.talentName} />
+                    </div>
                   </details>
                 )}
 

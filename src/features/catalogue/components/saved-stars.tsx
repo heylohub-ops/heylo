@@ -17,6 +17,7 @@ import {
 import { buttonClass, focusRing } from "@/components/ui/button";
 import type { CategorySlug, Talent } from "@/data/mock";
 import { cn, formatPKR } from "@/lib/utils";
+import { useFavorites } from "@/features/favorites/components/favorites-provider";
 import { CatalogueEmptyState, CatalogueStat } from "./catalogue-ui";
 
 type SortKey = "recent" | "price-asc" | "price-desc" | "rating";
@@ -40,6 +41,7 @@ export function SavedStars({ initial }: { initial: Talent[] }) {
   const [sort, setSort] = useState<SortKey>("recent");
   const [instantOnly, setInstantOnly] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const favorites = useFavorites();
 
   const categoryOptions = useMemo(() => {
     const seen = new Map<CategorySlug, string>();
@@ -77,13 +79,19 @@ export function SavedStars({ initial }: { initial: Talent[] }) {
 
   const filtersActive = query.trim() !== "" || category !== "all" || instantOnly || sort !== "recent";
 
-  function remove(talent: Talent) {
+  async function remove(talent: Talent) {
+    const before = saved;
     const next = saved.filter((item) => item.id !== talent.id);
     setSaved(next);
     if (category !== "all" && !next.some((item) => item.category === category)) {
       setCategory("all");
     }
     setAnnouncement(`${talent.name} removed from your favourites.`);
+    const res = await favorites?.setSaved(talent.id, false);
+    if (res && !res.ok) {
+      setSaved(before);
+      setAnnouncement(res.error);
+    }
   }
 
   function resetFilters() {
@@ -221,14 +229,10 @@ export function SavedStars({ initial }: { initial: Talent[] }) {
           body="Tap the heart on a star to keep them here. It's the easiest way to build a shortlist before you decide."
           className="mt-6"
         >
-          <Link href="/categories" className={buttonClass("primary")}>
-            Browse categories
+          <Link href="/browse" className={buttonClass("primary")}>
+            Browse creators
             <ArrowRight className="size-4" aria-hidden />
           </Link>
-          <button type="button" onClick={() => setSaved(initial)} className={buttonClass("outline")}>
-            <RotateCcw className="size-4" aria-hidden />
-            Restore saved list
-          </button>
         </CatalogueEmptyState>
       ) : visible.length === 0 ? (
         <CatalogueEmptyState
@@ -308,7 +312,7 @@ function SavedStarCard({ talent, onRemove }: { talent: Talent; onRemove: (talent
         <div className="mt-auto flex items-center justify-between gap-2 pt-3">
           <span className="text-sm font-bold text-fg">{formatPKR(talent.price)}</span>
           <Link
-            href={`/t/${talent.slug}`}
+            href={`/book/${talent.slug}`}
             className={buttonClass("primary", "size-8 shrink-0 gap-1 px-0 text-xs sm:w-auto sm:px-3")}
             aria-label={`Book ${talent.name}`}
           >

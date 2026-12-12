@@ -32,7 +32,7 @@ type ServiceRow = {
   sort_order: number;
 };
 
-type TalentRow = {
+export type TalentRow = {
   id: string;
   slug: string;
   display_name: string;
@@ -49,7 +49,7 @@ type TalentRow = {
   services: ServiceRow[] | null;
 };
 
-const TALENT_SELECT = `id, slug, display_name, headline, bio, avatar_path, is_verified, accepting_requests,
+export const TALENT_SELECT = `id, slug, display_name, headline, bio, avatar_path, is_verified, accepting_requests,
   away_until, response_time_hours, rating_avg, rating_count,
   talent_categories(is_primary, categories(slug, name)),
   services(id, title, description, price_pkr, is_urgent, delivery_hours, delivery_minutes, sort_order)`;
@@ -75,7 +75,7 @@ function sortedServices(row: TalentRow): ServiceRow[] {
   );
 }
 
-function toTalent(row: TalentRow): Talent | null {
+export function toTalent(row: TalentRow): Talent | null {
   const services = sortedServices(row);
   if (!services.length) return null; // nothing to book yet
   const standard = services.filter((service) => !service.is_urgent);
@@ -273,18 +273,4 @@ export async function getTalentAvailability(slug: string): Promise<{ accepting: 
   const awayUntil = data.away_until ? Date.parse(data.away_until as string) : 0;
   // Evaluated at cache time; the RPC re-checks at order time, so a stale "accepting" is safe.
   return { accepting: Boolean(data.accepting_requests) && !(awayUntil > Date.now()) };
-}
-
-/** Whether new orders are marked paid immediately (no payment gateway yet). */
-export async function getTestPaymentsEnabled(): Promise<boolean> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag("platform-settings");
-
-  if (!isSupabaseConfigured) return false;
-  const { data } = await createPublicClient()
-    .from("platform_settings")
-    .select("test_payments_enabled")
-    .maybeSingle();
-  return Boolean((data as { test_payments_enabled?: boolean } | null)?.test_payments_enabled);
 }

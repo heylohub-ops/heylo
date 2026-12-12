@@ -3,7 +3,7 @@ import { safeNext } from "@/features/auth/redirect";
 import { updateSession } from "@/lib/supabase/proxy";
 
 // Cheap first gate only. Pages re-check on the server, and RLS is the final gate.
-const SIGNED_IN_ONLY = ["/orders", "/settings", "/studio", "/admin", "/join/apply"];
+const SIGNED_IN_ONLY = ["/account", "/studio", "/admin", "/join/apply"];
 const SIGNED_OUT_ONLY = ["/login", "/signup"];
 
 const matches = (path: string, prefixes: string[]) =>

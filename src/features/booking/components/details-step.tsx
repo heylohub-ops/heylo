@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Clock, Sparkles } from "lucide-react";
+import { Check, Clock, Sparkles, Zap } from "lucide-react";
 import { Field } from "@/components/ui/field";
 import type { TalentService } from "@/data/talent-profile";
 import { cn, formatPKR } from "@/lib/utils";
@@ -37,10 +37,18 @@ export function DetailsStep({
                 />
                 <span
                   className={cn(
-                    "block rounded-2xl border bg-surface p-4 transition hover:border-brand/50 peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-bg",
-                    checked ? "border-brand ring-2 ring-brand/25" : "border-border",
+                    "block rounded-2xl p-4 transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-bg",
+                    service.isUrgent
+                      ? cn("instant-card", checked && "ring-4 ring-orange-500/35")
+                      : cn("border bg-surface hover:border-brand/50", checked ? "border-brand ring-2 ring-brand/25" : "border-border"),
                   )}
                 >
+                  {service.isUrgent && (
+                    <span className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white shadow-md">
+                      <Zap className="instant-bolt size-3 fill-current" aria-hidden />
+                      Instant
+                    </span>
+                  )}
                   <span className="flex items-start gap-3">
                     <span
                       aria-hidden

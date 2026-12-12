@@ -238,3 +238,45 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .blob-a, .blob-b, .ping-soft { animation: none; }
 }
+
+/* ---- Instant (1-hour) services and order tracking ---------------------------------------- */
+
+/* Moving warm border and wash, so an instant service reads as faster than a standard one. */
+.instant-card {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, #f59e0b 18%, var(--surface)), var(--surface) 55%, color-mix(in srgb, #f43f5e 14%, var(--surface))) padding-box,
+    linear-gradient(90deg, #f59e0b, #f97316, #f43f5e, #f97316, #f59e0b) border-box;
+  background-size: 100% 100%, 200% 100%;
+  box-shadow: 0 14px 34px -16px rgb(249 115 22 / 0.75);
+  animation: instant-flow 3s linear infinite;
+}
+@keyframes instant-flow {
+  to { background-position: 0 0, 200% 0; }
+}
+@keyframes instant-bolt {
+  0%, 70%, 100% { transform: rotate(0) scale(1); }
+  76% { transform: rotate(-14deg) scale(1.3); }
+  82% { transform: rotate(10deg) scale(1.15); }
+  88% { transform: rotate(-6deg) scale(1.2); }
+}
+.instant-bolt { animation: instant-bolt 2.4s ease-in-out infinite; }
+
+/* The stretch of the tracker that leads to the current step. Uses the text colour. */
+.track-flow {
+  background-image: repeating-linear-gradient(135deg, currentColor 0 5px, transparent 5px 10px);
+  background-size: 14.14px 14.14px;
+  animation: track-flow 0.8s linear infinite;
+}
+@keyframes track-flow {
+  to { background-position: 14.14px 0; }
+}
+
+/* Film-strip sprocket holes on the tracker banner. */
+.film-holes {
+  background-image: repeating-linear-gradient(90deg, transparent 0 6px, rgb(255 255 255 / 0.7) 6px 14px, transparent 14px 20px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .instant-card, .instant-bolt, .track-flow { animation: none; }
+}

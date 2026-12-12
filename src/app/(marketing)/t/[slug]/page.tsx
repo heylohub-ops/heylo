@@ -25,6 +25,7 @@ import { buttonClass } from "@/components/ui/button";
 import { CategoryIcon, categoryTone } from "@/features/catalogue/components/category-icon";
 import { getRelatedTalents, talentProfileSlugs, type TalentProfile } from "@/data/talent-profile";
 import { getPublicTalentProfile, getTalentAvailability } from "@/features/catalogue/queries";
+import { FavoriteButton } from "@/features/favorites/components/favorite-button";
 import { cn, formatPKR } from "@/lib/utils";
 
 type TalentPageProps = { params: Promise<{ slug: string }> };
@@ -341,11 +342,22 @@ function ServicesSection({ profile, bookable }: { profile: TalentProfile; bookab
           <li
             key={service.id}
             className={cn(
-              "rounded-2xl border bg-surface p-5",
-              service.popular ? "border-brand/50 ring-1 ring-brand/20" : "border-border",
+              "relative overflow-hidden rounded-2xl p-5",
+              service.isUrgent
+                ? "instant-card"
+                : cn("border bg-surface", service.popular ? "border-brand/50 ring-1 ring-brand/20" : "border-border"),
             )}
           >
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            {service.isUrgent && (
+              <>
+                <Zap className="pointer-events-none absolute -bottom-6 -right-4 size-32 rotate-12 fill-orange-500/10 text-orange-500/15" aria-hidden />
+                <p className="relative mb-3 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-3 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white shadow-md">
+                  <Zap className="instant-bolt size-3.5 fill-current" aria-hidden />
+                  Instant · delivered in a flash
+                </p>
+              </>
+            )}
+            <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-base font-bold text-fg">{service.name}</h3>
@@ -372,9 +384,16 @@ function ServicesSection({ profile, bookable }: { profile: TalentProfile; bookab
                 {bookable ? (
                   <Link
                     href={`/book/${profile.slug}?service=${service.id}`}
-                    className={buttonClass(service.popular ? "primary" : "outline", "mt-3 w-full sm:w-auto")}
+                    className={buttonClass(
+                      service.popular || service.isUrgent ? "primary" : "outline",
+                      cn(
+                        "mt-3 w-full sm:w-auto",
+                        service.isUrgent &&
+                          "bg-gradient-to-r from-orange-500 to-rose-500 font-extrabold text-white shadow-lg shadow-orange-500/40 transition hover:scale-105 hover:brightness-110 dark:text-white",
+                      ),
+                    )}
                   >
-                    Book this
+                    Get your moment
                     <ArrowRight className="size-4" aria-hidden />
                   </Link>
                 ) : null}
@@ -551,6 +570,7 @@ function BookingCard({ profile, bookable }: { profile: TalentProfile; bookable: 
             <ArrowRight className="size-4" aria-hidden />
           </Link>
         )}
+        <FavoriteButton talentId={profile.id} talentName={profile.name} variant="pill" className="mt-2.5 w-full justify-center" />
 
         <ul className="mt-4 space-y-2.5 text-sm text-muted">
           {["Made just for your moment", "One revision included", "Secure PKR checkout"].map((item) => (

@@ -158,7 +158,7 @@ function mapOrderRows(rows: OrderListRow[]): OrderSummary[] {
 
 export async function getMyOrdersBundle() {
   await connection();
-  const user = await requireUser("/orders");
+  const user = await requireUser("/account/orders");
   const supabase = await createClient();
 
   let talentId: string | null = null;
@@ -251,7 +251,7 @@ type OrderDetailRow = Omit<OrderListRow, "deliveries" | "reviews" | "talents"> &
 
 export async function getOrderDetail(id: string): Promise<OrderDetail | null> {
   await connection();
-  const user = await requireUser(`/orders/${id}`);
+  const user = await requireUser(`/account/orders/${id}`);
   const supabase = await createClient();
 
   const [bookingRes, ticketsRes] = await Promise.all([

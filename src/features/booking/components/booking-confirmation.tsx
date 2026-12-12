@@ -93,11 +93,11 @@ export function BookingConfirmation({
         </ol>
 
         <div className="mt-6 grid gap-2 sm:grid-cols-2">
-          <Link href={`/orders/${order.id}`} className={buttonClass("primary", "w-full")}>
+          <Link href={`/account/orders/${order.id}`} className={buttonClass("primary", "w-full")}>
             Track your order
             <ArrowRight className="size-4" aria-hidden />
           </Link>
-          <Link href="/orders" className={buttonClass("outline", "w-full")}>
+          <Link href="/account/orders" className={buttonClass("outline", "w-full")}>
             All my orders
           </Link>
         </div>

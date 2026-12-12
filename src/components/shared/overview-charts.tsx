@@ -50,7 +50,15 @@ export function RequestMixDonut({ slices }: { slices: MixSlice[] }) {
 }
 
 /** Requests received per day. Today's bar is highlighted. */
-export function RequestsBars({ points }: { points: { label: string; value: number }[] }) {
+export function RequestsBars({
+  points,
+  valueLabel = "Requests",
+  valuePrefix = "",
+}: {
+  points: { label: string; value: number }[];
+  valueLabel?: string;
+  valuePrefix?: string;
+}) {
   return (
     <div className="h-40 w-full">
       <ResponsiveContainer width="100%" height="100%">
@@ -62,7 +70,7 @@ export function RequestsBars({ points }: { points: { label: string; value: numbe
             </linearGradient>
           </defs>
           <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "var(--muted)", fontSize: 10 }} interval="preserveStartEnd" minTickGap={24} />
-          <Tooltip {...tip} cursor={{ fill: "var(--surface-2)" }} formatter={(v) => [String(v), "Requests"]} />
+          <Tooltip {...tip} cursor={{ fill: "var(--surface-2)" }} formatter={(v) => [`${valuePrefix}${Number(v).toLocaleString("en-PK")}`, valueLabel]} />
           <Bar dataKey="value" radius={[6, 6, 2, 2]} fill="url(#bar-g)" animationDuration={800} minPointSize={2} />
         </BarChart>
       </ResponsiveContainer>

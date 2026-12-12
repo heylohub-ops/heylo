@@ -50,6 +50,70 @@ export function PlatformSettingsForm({ settings }: { settings: PlatformSettings 
         hint="Hours after delivery during which a customer can open a dispute."
       />
 
+      <fieldset className="grid gap-4 rounded-xl border border-border p-4">
+        <legend className="px-1 text-sm font-semibold text-fg">Customer fees &amp; wallet</legend>
+
+        <Field
+          label="Service fee (%)"
+          name="serviceFeePct"
+          type="number"
+          min={0}
+          max={50}
+          step="0.5"
+          required
+          defaultValue={values.serviceFeePct ?? settings.serviceFeePct}
+          error={errors.serviceFeePct}
+          hint="Added on top of every order and paid by the customer from their wallet. Kept by HEYLO, including when an order is refunded."
+        />
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label="Top-up processing fee (%)"
+            name="topupFeePct"
+            type="number"
+            min={0}
+            max={20}
+            step="0.1"
+            required
+            defaultValue={values.topupFeePct ?? settings.topupFeePct}
+            error={errors.topupFeePct}
+            hint="Should match Safepay's rate."
+          />
+          <Field
+            label="Top-up processing fee (PKR, fixed)"
+            name="topupFeeFixedPkr"
+            type="number"
+            min={0}
+            max={1000}
+            required
+            defaultValue={values.topupFeeFixedPkr ?? settings.topupFeeFixedPkr}
+            error={errors.topupFeeFixedPkr}
+            hint="Per top-up, on top of the %."
+          />
+          <Field
+            label="Minimum top-up (PKR)"
+            name="minTopupPkr"
+            type="number"
+            min={1}
+            required
+            defaultValue={values.minTopupPkr ?? settings.minTopupPkr}
+            error={errors.minTopupPkr}
+          />
+          <Field
+            label="Maximum top-up (PKR)"
+            name="maxTopupPkr"
+            type="number"
+            min={1}
+            required
+            defaultValue={values.maxTopupPkr ?? settings.maxTopupPkr}
+            error={errors.maxTopupPkr}
+          />
+        </div>
+        <p className="text-xs leading-relaxed text-muted">
+          The customer pays the processing fee on top, so their wallet gets exactly the amount they chose.
+        </p>
+      </fieldset>
+
       <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-surface p-4">
         <input
           type="checkbox"
@@ -58,10 +122,10 @@ export function PlatformSettingsForm({ settings }: { settings: PlatformSettings 
           className="mt-0.5 size-4 accent-[var(--brand)]"
         />
         <span>
-          <span className="block text-sm font-semibold text-fg">Test payments</span>
+          <span className="block text-sm font-semibold text-fg">Test top-ups (no real charge)</span>
           <span className="mt-0.5 block text-xs leading-relaxed text-muted">
-            New orders are marked paid straight away (no money is taken) and go to the creator. Turn this off once a
-            real payment gateway is connected; orders will then wait in &ldquo;pending payment&rdquo;.
+            Wallet top-ups are credited instantly without going to Safepay. Turn this off at launch, once Safepay keys
+            and the webhook are configured.
           </span>
         </span>
       </label>

@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Clock, Info, ShieldCheck, Zap } from "lucide-react";
+import { CalendarDays, Clock, Info, Zap } from "lucide-react";
 import { Field } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 import { formatISODate, type BookingDraft } from "../models";
@@ -93,25 +93,6 @@ export function DeliveryStep({
           />
         </div>
       </div>
-
-      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-surface p-4">
-        <input
-          type="checkbox"
-          name="allowShare"
-          checked={draft.allowShare}
-          onChange={(event) => update({ allowShare: event.target.checked })}
-          className="mt-0.5 size-4 accent-[var(--brand)]"
-        />
-        <span>
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-fg">
-            <ShieldCheck className="size-3.5 text-brand" aria-hidden />
-            Let {firstName} share this as a sample
-          </span>
-          <span className="mt-0.5 block text-[11px] leading-relaxed text-muted">
-            Off by default. The video stays private to you and your recipient unless you opt in.
-          </span>
-        </span>
-      </label>
 
       <div className="rounded-xl border border-border bg-surface-2/50 p-4">
         <p className="flex items-center gap-1.5 text-xs font-semibold text-fg">

@@ -1,13 +1,14 @@
 "use client";
 
-import { Check, Info, Loader2, Lock, Pencil, ShieldCheck, Tag, X } from "lucide-react";
+import { Check, Info, Loader2, Lock, Pencil, ShieldCheck, Tag, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field";
+import { quoteTopup } from "@/features/wallet/fees";
+import type { WalletFees } from "@/features/wallet/queries";
 import { cn, formatPKR } from "@/lib/utils";
 import {
   formatISODate,
-  PAYMENT_METHODS,
   type AppliedPromo,
   type BookingDraft,
   type BookingTotals,
@@ -25,7 +26,11 @@ export function PaymentStep({
   onRemovePromo,
   promoError,
   checkingPromo,
-  testPayments,
+  fees,
+  walletBalance,
+  shortfall,
+  topupAmount,
+  topupCancelled,
   onEditDelivery,
   firstName,
 }: {
@@ -40,7 +45,11 @@ export function PaymentStep({
   onRemovePromo: () => void;
   promoError: string;
   checkingPromo: boolean;
-  testPayments: boolean;
+  fees: WalletFees;
+  walletBalance: number | null;
+  shortfall: number;
+  topupAmount: number;
+  topupCancelled: boolean;
   onEditDelivery: () => void;
   firstName: string;
 }) {
@@ -66,60 +75,51 @@ export function PaymentStep({
         </button>
       </div>
 
-      <fieldset>
-        <legend className="text-sm font-bold text-fg">How would you like to pay?</legend>
-        <p className="mt-1 text-xs text-muted">All payments are encrypted and held until delivery.</p>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {PAYMENT_METHODS.map(({ id, label, description, icon: Icon }) => {
-            const checked = draft.paymentMethod === id;
-            return (
-              <label key={id} className="cursor-pointer">
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  value={id}
-                  checked={checked}
-                  onChange={() => update({ paymentMethod: id })}
-                  className="peer sr-only"
-                />
-                <span
-                  className={cn(
-                    "flex h-full items-center gap-3 rounded-xl border p-3.5 transition hover:border-brand/50 peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-bg",
-                    checked ? "border-brand bg-brand-soft/30 ring-1 ring-brand/25" : "border-border bg-surface",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "grid size-9 shrink-0 place-items-center rounded-lg",
-                      checked ? "bg-brand text-white dark:text-slate-950" : "bg-surface-2 text-muted",
-                    )}
-                  >
-                    <Icon className="size-4.5" aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-bold text-fg">{label}</span>
-                    <span className="mt-0.5 block text-[10px] leading-snug text-muted">{description}</span>
-                  </span>
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "grid size-4 shrink-0 place-items-center rounded-full border",
-                      checked ? "border-brand bg-brand" : "border-border",
-                    )}
-                  >
-                    {checked && <Check className="size-2.5 text-white dark:text-slate-950" />}
-                  </span>
-                </span>
-              </label>
-            );
-          })}
+      <section aria-labelledby="pay-from-wallet">
+        <p id="pay-from-wallet" className="text-sm font-bold text-fg">
+          Pay from your HEYLO wallet
+        </p>
+        <div
+          className={cn(
+            "mt-3 rounded-xl border p-4",
+            shortfall > 0 ? "border-amber-500/30 bg-amber-500/5" : "border-brand/30 bg-brand-soft/20",
+          )}
+        >
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand text-white dark:text-slate-950">
+              <Wallet className="size-5" aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Wallet balance</p>
+              <p className="text-lg font-extrabold tabular-nums text-fg">
+                {walletBalance === null ? "Sign in to see" : formatPKR(walletBalance)}
+              </p>
+            </div>
+            {walletBalance !== null && shortfall === 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                <Check className="size-3" aria-hidden />
+                Covers this order
+              </span>
+            )}
+          </div>
+
+          {shortfall > 0 && (
+            <TopupBreakdown shortfall={shortfall} topupAmount={topupAmount} fees={fees} />
+          )}
         </div>
+
+        {topupCancelled && (
+          <p role="status" className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+            Payment cancelled. Nothing was charged. You can try again whenever you&apos;re ready.
+          </p>
+        )}
+
         <p className="mt-2.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted">
           <Lock className="mt-0.5 size-3 shrink-0 text-brand" aria-hidden />
-          Card and wallet details are handled on a secure payment page after you place the order. HEYLO never stores
-          them.
+          Money is added through Safepay&apos;s secure page (card, Raast or mobile wallet). HEYLO never sees your card
+          details. If {firstName} declines or the order is cancelled, the order amount goes back to your wallet.
         </p>
-      </fieldset>
+      </section>
 
       <div>
         <p className="text-sm font-bold text-fg">Promo code</p>
@@ -232,20 +232,49 @@ export function PaymentStep({
         )}
       </div>
 
-      {testPayments && (
+      {fees.testPayments && (
         <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5">
           <Info className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
           <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
-            <span className="font-semibold">Test payments are on.</span> No card or wallet is charged. Your order is
-            marked paid and sent straight to {firstName}.
+            <span className="font-semibold">Test payments are on.</span> Wallet top-ups are added instantly and no
+            card is charged.
           </p>
         </div>
       )}
 
       <p className="text-center text-[11px] text-muted">
-        You&apos;ll pay <span className="font-semibold text-fg">{formatPKR(totals.total)}</span> today. Nothing else is
-        charged.
+        <span className="font-semibold text-fg">{formatPKR(totals.total)}</span> will be taken from your wallet
+        {totals.fee > 0 ? `, including a ${formatPKR(totals.fee)} service fee` : ""}.
       </p>
+    </div>
+  );
+}
+
+function TopupBreakdown({ shortfall, topupAmount, fees }: { shortfall: number; topupAmount: number; fees: WalletFees }) {
+  const quote = quoteTopup(topupAmount, fees.topupFeePct, fees.topupFeeFixedPkr);
+  return (
+    <div className="mt-3 border-t border-border pt-3">
+      <p className="text-xs font-semibold text-fg">
+        You need {formatPKR(shortfall)} more.{" "}
+        {topupAmount > shortfall && (
+          <span className="font-normal text-muted">The minimum top-up is {formatPKR(fees.minTopupPkr)}.</span>
+        )}
+      </p>
+      <dl className="mt-2 space-y-1 text-[11px]">
+        <div className="flex justify-between">
+          <dt className="text-muted">Add to wallet</dt>
+          <dd className="font-semibold tabular-nums text-fg">{formatPKR(quote.credit)}</dd>
+        </div>
+        <div className="flex justify-between">
+          <dt className="text-muted">Processing fee</dt>
+          <dd className="font-semibold tabular-nums text-fg">{formatPKR(quote.fee)}</dd>
+        </div>
+        <div className="flex justify-between font-bold">
+          <dt className="text-fg">Charged on Safepay</dt>
+          <dd className="tabular-nums text-fg">{formatPKR(quote.charged)}</dd>
+        </div>
+      </dl>
+      <p className="mt-2 text-[11px] text-muted">We&apos;ll bring you back here and place your order automatically.</p>
     </div>
   );
 }

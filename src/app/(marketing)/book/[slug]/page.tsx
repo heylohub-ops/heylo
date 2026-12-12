@@ -15,13 +15,10 @@ import {
 import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { Container } from "@/components/shared/container";
 import { talentProfileSlugs, type TalentProfile } from "@/data/talent-profile";
-import {
-  getPublicTalentProfile,
-  getTalentAvailability,
-  getTestPaymentsEnabled,
-} from "@/features/catalogue/queries";
+import { getPublicTalentProfile, getTalentAvailability } from "@/features/catalogue/queries";
 import { BookingWizard } from "@/features/booking/components/booking-wizard";
 import type { BookingTalent } from "@/features/booking/models";
+import { getMyWalletBalance, getWalletFees } from "@/features/wallet/queries";
 import { buttonClass } from "@/components/ui/button";
 import { formatPKR } from "@/lib/utils";
 
@@ -50,7 +47,6 @@ export default async function BookPage({ params }: BookPageProps) {
 
   const category = profile.categoryProfile;
   const accepting = profile.talentId ? (await getTalentAvailability(slug)).accepting : false;
-  const testPayments = await getTestPaymentsEnabled();
   const talent: BookingTalent | null = profile.talentId && accepting ? {
     talentId: profile.talentId,
     slug: profile.slug,
@@ -171,7 +167,7 @@ export default async function BookPage({ params }: BookPageProps) {
         <Container>
           {talent ? (
             <Suspense fallback={<BookingFallback />}>
-              <BookingWizard talent={talent} services={profile.services} testPayments={testPayments} />
+              <WalletAwareWizard talent={talent} services={profile.services} />
             </Suspense>
           ) : (
             <NotBookable profile={profile} />
@@ -180,6 +176,12 @@ export default async function BookPage({ params }: BookPageProps) {
       </section>
     </>
   );
+}
+
+/** Reads the visitor's wallet balance (per request), so it must render inside <Suspense>. */
+async function WalletAwareWizard({ talent, services }: { talent: BookingTalent; services: TalentProfile["services"] }) {
+  const [fees, walletBalance] = await Promise.all([getWalletFees(), getMyWalletBalance()]);
+  return <BookingWizard talent={talent} services={services} fees={fees} walletBalance={walletBalance} />;
 }
 
 function BookingFallback() {

@@ -11,7 +11,7 @@ import { accountProfileSchema, passwordSchema, supportTicketSchema } from "./sch
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "");
 
 export async function updateAccountProfile(_prev: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireUser("/settings");
+  const user = await requireUser("/account/profile");
   const values = {
     fullName: text(formData, "fullName"),
     phone: text(formData, "phone"),
@@ -53,14 +53,13 @@ export async function updateAccountProfile(_prev: FormState, formData: FormData)
     return { error: "Could not save your profile. Please try again.", values };
   }
 
-  revalidatePath("/settings");
-  revalidatePath("/orders");
+  revalidatePath("/account", "layout");
   revalidatePath("/");
   return { message: "Account details saved." };
 }
 
 export async function updateAccountPassword(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireUser("/settings");
+  await requireUser("/account/profile");
   const parsed = passwordSchema.safeParse({
     password: text(formData, "password"),
     confirmPassword: text(formData, "confirmPassword"),
@@ -78,7 +77,7 @@ export async function updateAccountPassword(_prev: FormState, formData: FormData
 }
 
 export async function submitAccountTicket(_prev: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireUser("/settings");
+  const user = await requireUser("/account/profile");
   const values = {
     subject: text(formData, "subject"),
     body: text(formData, "body"),
@@ -102,7 +101,7 @@ export async function submitAccountTicket(_prev: FormState, formData: FormData):
     return { error: "Could not send your message. Please try again.", values };
   }
 
-  revalidatePath("/settings");
+  revalidatePath("/account", "layout");
   revalidatePath("/admin/support");
   return { message: "Support request sent. We'll follow up shortly." };
 }

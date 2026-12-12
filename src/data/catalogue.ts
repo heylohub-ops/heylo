@@ -146,17 +146,6 @@ export function getCategoryStats(slug: CategorySlug, list: Talent[] = getTalents
   };
 }
 
-/** Demo "saved" list, in the order a customer most recently favourited them. */
-export const savedTalentIds = ["t1", "t4", "t6", "t9", "t13", "t17", "t24"];
-
-export function getSavedTalents(ids: string[] = savedTalentIds): Talent[] {
-  const byId = new Map(talents.map((talent) => [talent.id, talent]));
-  return ids.flatMap((id) => {
-    const talent = byId.get(id);
-    return talent ? [talent] : [];
-  });
-}
-
 export const catalogueStats = {
   categories: categoryProfiles.length,
   stars: talents.length,

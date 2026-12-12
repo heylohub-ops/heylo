@@ -69,18 +69,17 @@ async function AccountNavContent({ variant }: { variant: Variant }) {
 }
 
 function accountLinks(user: CurrentUser): MenuLink[] {
-  const links: MenuLink[] = [];
-  if (user.role === "talent") {
-    links.push({ href: "/studio", label: "Studio" });
-    links.push({ href: "/orders", label: "My orders" });
-  } else if (user.role === "admin") {
-    links.push({ href: "/admin", label: "Admin" });
-    links.push({ href: "/orders", label: "My orders" });
-  } else {
-    links.push({ href: "/orders", label: "My orders" });
-    links.push({ href: "/join/apply", label: "Become a star" });
-  }
-  links.push({ href: "/settings", label: "Settings" });
+  const links: MenuLink[] = [{ href: "/account", label: "My account" }];
+  if (user.role === "talent") links.push({ href: "/studio", label: "Studio" });
+  if (user.role === "admin") links.push({ href: "/admin", label: "Admin" });
+  links.push(
+    { href: "/account/orders", label: "Orders" },
+    { href: "/account/deliveries", label: "Deliveries" },
+    { href: "/account/wallet", label: "Wallet" },
+    { href: "/account/favourites", label: "Favourites" },
+  );
+  if (user.role === "customer") links.push({ href: "/join/apply", label: "Become a star" });
+  links.push({ href: "/account/profile", label: "Profile" });
   return links;
 }
 

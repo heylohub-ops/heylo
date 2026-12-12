@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_INSTRUCTIONS } from "./models";
 
 export const OCCASION_IDS = [
   "birthday",
@@ -7,6 +8,8 @@ export const OCCASION_IDS = [
   "just_because",
   "eid",
   "roast",
+  "advice",
+  "shoutout",
   "other",
 ] as const;
 
@@ -25,12 +28,10 @@ export const placeOrderSchema = z.object({
     .string()
     .trim()
     .min(20, "Add a little more detail (at least 20 characters)")
-    .max(1500, "Keep the brief under 1500 characters"),
+    .max(MAX_INSTRUCTIONS, `Keep the instructions within ${MAX_INSTRUCTIONS} characters`),
   tone: z.enum(TONE_IDS),
-  pronunciation: optionalText(120),
   avoid: optionalText(200),
   deliveryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a delivery date"),
-  allowShare: z.boolean(),
   couponCode: z
     .string()
     .trim()

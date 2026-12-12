@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/admin/creators", label: "Creators" },
   { href: "/admin/users", label: "Users" },
   { href: "/admin/payouts", label: "Payments & Payouts" },
+  { href: "/admin/wallets", label: "Wallets" },
   { href: "/admin/support", label: "Support" },
   { href: "/admin/categories", label: "Categories" },
   { href: "/admin/settings", label: "Settings" },

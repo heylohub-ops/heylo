@@ -1,11 +1,9 @@
 "use client";
 
-import { Info, MessageCircle, Sparkles } from "lucide-react";
+import { MessageCircle, Sparkles } from "lucide-react";
 import { Field, TextArea } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
-import { occasionLabel, TONES, type BookingDraft } from "../models";
-
-const MAX_INSTRUCTIONS = 600;
+import { MAX_INSTRUCTIONS, occasionLabel, TONES, type BookingDraft } from "../models";
 
 export function MessageStep({
   draft,
@@ -69,9 +67,9 @@ export function MessageStep({
 
       <div>
         <TextArea
-          label="What should they say?"
+          label="Instructions for creator"
           name="instructions"
-          placeholder={`Tell ${firstName} what you'd love the video to include.\n\nFor example: It's Ayesha's 30th birthday. She's the friend who always plans everyone else's surprises. Please wish her a happy birthday, tease her about turning 30, and remind her about our trip to Hunza.`}
+          placeholder={`Tell ${firstName} what you'd love the video to include.\n\nFor example: It's Ayesha's 30th. Tease her about it and mention our Hunza trip.`}
           value={draft.instructions}
           onChange={(event) =>
             update({ instructions: event.target.value.slice(0, MAX_INSTRUCTIONS) })
@@ -79,43 +77,23 @@ export function MessageStep({
           maxLength={MAX_INSTRUCTIONS}
           error={errors.instructions}
           hint="Mention the names, the occasion, and anything they'd love to hear."
-          rows={7}
+          rows={5}
         />
         <p className="mt-1.5 text-right text-[11px] text-muted tabular-nums">
           {draft.instructions.length}/{MAX_INSTRUCTIONS}
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          label="How do you say their name? (optional)"
-          name="pronunciation"
-          placeholder="e.g. Aye-sha"
-          autoComplete="off"
-          maxLength={80}
-          value={draft.pronunciation}
-          onChange={(event) => update({ pronunciation: event.target.value })}
-          hint="Handy if the name is often mispronounced."
-        />
-        <Field
-          label="Anything to avoid? (optional)"
-          name="avoid"
-          placeholder="e.g. No mention of the surprise party"
-          autoComplete="off"
-          maxLength={120}
-          value={draft.avoid}
-          onChange={(event) => update({ avoid: event.target.value })}
-          hint="Topics, names or jokes to leave out."
-        />
-      </div>
-
-      <div className="flex items-start gap-2 rounded-xl border border-border bg-surface-2/50 p-3.5">
-        <Info className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
-        <p className="text-[11px] leading-relaxed text-muted">
-          <span className="font-semibold text-fg">Tip:</span> one specific memory makes the whole video land. You can
-          message support from your order page if you need to change the brief after placing it.
-        </p>
-      </div>
+      <Field
+        label="Anything to avoid? (optional)"
+        name="avoid"
+        placeholder="e.g. No mention of the surprise party"
+        autoComplete="off"
+        maxLength={120}
+        value={draft.avoid}
+        onChange={(event) => update({ avoid: event.target.value })}
+        hint="Topics, names or jokes to leave out."
+      />
 
       <p className="flex items-center gap-1.5 text-[11px] text-muted">
         <Sparkles className="size-3.5 text-gold" aria-hidden />

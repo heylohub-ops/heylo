@@ -7,7 +7,14 @@ import { placeOrderSchema, type PlaceOrderInput } from "./schemas";
 
 export type PlaceOrderResult =
   | { ok: true; id: string; refCode: string; total: number; status: string }
-  | { ok: false; needsAuth?: boolean; error?: string; fieldErrors?: Record<string, string> };
+  | {
+      ok: false;
+      needsAuth?: boolean;
+      /** Wallet balance is short: top up `shortfall` and try again. */
+      needsTopup?: { balance: number; total: number; shortfall: number };
+      error?: string;
+      fieldErrors?: Record<string, string>;
+    };
 
 const TONE_LABELS: Record<string, string> = {
   heartfelt: "Heartfelt",
@@ -17,8 +24,9 @@ const TONE_LABELS: Record<string, string> = {
 };
 
 /**
- * Places an order with a real creator. All pricing, coupon checks and the paid/pending decision
- * happen inside customer_create_booking() in Postgres; this action only validates the brief.
+ * Places an order with a real creator, paid from the customer's wallet. All pricing, coupon
+ * checks, fees and the wallet debit happen inside customer_create_booking() in Postgres; this
+ * action only validates the brief.
  */
 export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrderResult> {
   const user = await getCurrentUser();
@@ -39,7 +47,6 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
   // show them without new columns.
   const extras = [
     `Tone: ${TONE_LABELS[order.tone] ?? order.tone}`,
-    order.pronunciation && `Pronunciation: ${order.pronunciation}`,
     order.avoid && `Please avoid: ${order.avoid}`,
     `Needed by: ${order.deliveryDate}`,
   ].filter(Boolean);
@@ -53,9 +60,24 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
     p_occasion: order.occasion,
     p_instructions: instructions,
     p_is_gift: order.isGift,
-    p_allow_share: order.allowShare,
+    // Sharing as a sample is no longer offered, so videos stay private.
+    p_allow_share: false,
     p_coupon_code: order.couponCode || null,
   });
+
+  if (error?.message === "insufficient_funds") {
+    let info = { balance: 0, total: 0, shortfall: 0 };
+    try {
+      info = { ...info, ...(JSON.parse(error.details ?? "{}") as typeof info) };
+    } catch {
+      // keep zeros; the client recomputes from its own totals
+    }
+    return {
+      ok: false,
+      needsTopup: { balance: Number(info.balance), total: Number(info.total), shortfall: Number(info.shortfall) },
+      error: "Your wallet balance isn't enough for this order.",
+    };
+  }
 
   if (error || !data) {
     console.error("placeOrderAction failed", error);
@@ -64,7 +86,7 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
 
   const result = data as { id: string; ref_code: string; total_pkr: number; status: string };
 
-  revalidatePath("/orders");
+  revalidatePath("/account", "layout");
   revalidatePath("/studio");
   revalidatePath("/studio/requests");
   revalidatePath("/admin/bookings");

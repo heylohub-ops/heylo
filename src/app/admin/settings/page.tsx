@@ -9,10 +9,10 @@ export default async function AdminSettingsPage() {
     <>
       <PageTitle
         title="Platform Settings"
-        subtitle="Configure default HEYLO commission and booking completion windows."
+        subtitle="Configure commission, customer fees, wallet top-ups and booking completion windows."
       />
 
-      <Panel title="Commission & lifecycle settings">
+      <Panel title="Commission, fees & lifecycle">
         <PlatformSettingsForm settings={settings} />
         {settings.updatedAt && (
           <p className="mt-4 text-xs text-muted">Last updated {formatDate(settings.updatedAt)}</p>
