@@ -172,91 +172,78 @@ The public site lists approved creators from Supabase (`src/features/catalogue/q
 
 ## 6. Payments
 
+Customers pay for orders from a **HEYLO wallet**, which they fund through **Safepay**'s hosted checkout. Migration: `supabase/migrations/20261212000000_wallet_safepay.sql`.
+
+### Money model
+
+| Item | Who pays | Where it's set | Notes |
+|---|---|---|---|
+| Creator commission (`bookings.platform_fee_pkr`) | Comes out of the creator's share | `platform_settings.platform_fee_pct`, or a per-talent override | Posted on completion, as before |
+| Service fee (`bookings.customer_fee_pkr`) | Customer, on top of the order | `platform_settings.service_fee_pct` | % of the subtotal after any discount. **Kept on refunds** |
+| Top-up processing fee (`wallet_topups.fee_pkr`) | Customer, on top of the top-up | `topup_fee_pct` + `topup_fee_fixed_pkr` | Grossed up so the wallet gets exactly what the customer asked for |
+
+- Wallet balance is **non-withdrawable platform credit**: no cash-out and no transfers.
+- Refunds go to the wallet. When a wallet-paid booking moves to `declined`, `expired`, `cancelled` or `refunded`, the `bookings_after_write` trigger credits back `subtotal_pkr`.
+
+### Tables
+
+- `wallets`: one row per customer. `balance_pkr` must be ≥ 0.
+- `wallet_transactions`: append-only ledger (`topup | order_charge | order_refund | adjustment`). Unique indexes allow one charge and one refund per booking and one credit per top-up, so every money movement is idempotent.
+- `wallet_topups`: one row per Safepay checkout, holding the tracker, status and amounts.
+- `payment_webhook_events`: raw webhooks, deduped on `(provider, event_token)`, with any processing error.
+
+Only security-definer functions write to these tables. Every balance change goes through `wallet_post()`, which locks the wallet row.
+
 ### Flow
 
 ```mermaid
 sequenceDiagram
     actor C as Customer
-    participant App as Next.js (server action)
+    participant App as Next.js
     participant DB as Supabase
-    participant P as PaymentProvider
-    participant GW as Gateway
-    participant WH as /api/webhooks/payments/[provider]
+    participant SP as Safepay
+    participant WH as /api/webhooks/safepay
 
-    C->>App: submit booking form (service_id, recipient, occasion, ...)
-    App->>DB: read service + platform_settings, compute amounts
-    App->>DB: insert booking (pending_payment) + payment (initiated)
-    App->>P: createCheckout(booking, amount, method)
-    P->>GW: create order
-    GW-->>P: redirect URL / ref
-    App-->>C: redirect to gateway
-    C->>GW: pay (JazzCash / easypaisa / Raast / card)
-    GW->>WH: webhook (signed)
-    WH->>P: verifyWebhook(request)
-    P-->>WH: {providerRef, status, amount}
-    WH->>DB: upsert payment by (provider, provider_ref), set booking -> paid
-    DB-->>C: Realtime update on /orders/[id]
-    GW-->>C: redirect back to /orders/[id]
+    C->>App: Place order (wallet short by X)
+    App->>DB: customer_start_topup(X) -> charged = X + fee
+    App->>SP: POST /order/payments/v3 -> tracker; POST /client/passport/v1/token -> tbt
+    App->>DB: topup_attach_tracker (service role)
+    App-->>C: redirect to Safepay hosted checkout
+    C->>SP: pay (card / Raast / wallet)
+    SP->>WH: payment.succeeded (X-SFPY-SIGNATURE, HMAC-SHA512)
+    WH->>DB: log event, then wallet_credit_topup(tracker, amount)
+    SP-->>C: redirect to /wallet/topup/return?topup=..&next=/book/..?resume=1
+    App->>SP: GET /reporter/api/v1/payments/{tracker} (backs up a slow webhook)
+    App->>DB: wallet_credit_topup (no-op if already credited)
+    C->>App: back on checkout, order auto-placed
+    App->>DB: customer_create_booking -> debit wallet, booking paid
 ```
 
-- **The webhook is the source of truth.** The return URL only shows a "confirming payment" state.
-- Idempotency comes from `unique (provider, provider_ref)` on `payments`, combined with the state-machine trigger, which rejects a repeated `paid` transition.
-- Always check the webhook amount against `bookings.total_pkr` before marking a booking paid.
-- **Bank transfer** is a `manual` provider: the customer gets the account details and the booking `ref_code`, and an admin confirms the payment in `/admin/payments`.
+- **Safepay is the source of truth.** The webhook and the return page both call `wallet_credit_topup`, which is idempotent and checks the amount against `charged_pkr` when the gateway reports one.
+- The return page never trusts `?tracker=` from the URL. It reads the tracker from the customer's own `wallet_topups` row (under RLS) and asks Safepay directly.
+- `customer_create_booking` raises `insufficient_funds` (with JSON `detail`: `balance`, `total`, `shortfall`) and creates nothing. The wizard then offers "Add Rs X & place order".
+- **Test mode** (`platform_settings.test_payments_enabled`): top-ups are credited instantly with `provider = 'test'` and Safepay isn't called. Turn it off at launch.
+- Housekeeping marks top-ups still `initiated` after 1 hour as `expired`. A late `payment.succeeded` still credits them.
 
-### Interface (`src/lib/payments/types.ts`)
+### Code
 
-```ts
-export type PaymentMethod = 'jazzcash' | 'easypaisa' | 'raast' | 'bank_transfer' | 'card';
+- `src/lib/payments/`: the `PaymentProvider` interface (`createCheckout`, `verifyWebhook`, `fetchStatus`) and `providers/safepay.ts`. It uses plain `fetch` against the endpoints the official `@sfpy/node-core` SDK calls.
+- `src/lib/supabase/admin.ts`: the service-role client. Only the webhook and top-up confirmation use it.
+- `src/features/wallet/`: actions (`startTopupAction`, `refreshTopupAction`), `confirm.ts`, queries, fee maths and UI.
+- Pages: `/wallet`, `/wallet/topup/return` and `/admin/wallets` (balances, top-ups, webhook errors, manual adjustments).
 
-export interface CreateCheckoutInput {
-  bookingId: string;
-  refCode: string;         // HL-XXXXXXXX, shown in gateway narration
-  amountPkr: number;       // integer PKR
-  method?: PaymentMethod;
-  customer: { name?: string; email?: string; phone?: string };
-  returnUrl: string;       // /orders/[id]
-}
+### Configuration
 
-export interface CheckoutSession {
-  providerRef: string;     // stored in payments.provider_ref
-  redirectUrl?: string;    // hosted checkout
-  instructions?: string;   // e.g. manual bank transfer details
-}
+Environment variables: `SAFEPAY_ENV` (`sandbox|production`), `SAFEPAY_API_KEY`, `SAFEPAY_SECRET_KEY`, `SAFEPAY_WEBHOOK_SECRET`, optional `SAFEPAY_INTENT` (`CYBERSOURCE|MPGS`), `SUPABASE_SECRET_KEY` and `NEXT_PUBLIC_SITE_URL`.
 
-export interface WebhookResult {
-  providerRef: string;
-  status: 'succeeded' | 'failed' | 'pending' | 'refunded';
-  amountPkr: number;
-  raw: unknown;            // persisted to payments.raw
-}
+In the Safepay dashboard, add the endpoint `https://<domain>/api/webhooks/safepay` under **Developers → Endpoints** with v2.0.0 events, then copy its shared secret.
 
-export interface RefundInput {
-  providerRef: string;
-  amountPkr: number;       // full or partial
-  reason?: string;
-}
+### Still to confirm with Safepay
 
-export interface RefundResult {
-  providerRef: string;     // refund ref -> new payments row (kind = 'refund')
-  status: 'succeeded' | 'pending' | 'failed';
-}
-
-export interface PaymentProvider {
-  readonly id: string;     // 'safepay' | 'jazzcash' | 'easypaisa' | 'manual' | 'stripe'
-  readonly methods: PaymentMethod[];
-  createCheckout(input: CreateCheckoutInput): Promise<CheckoutSession>;
-  /** Must verify the signature and throw on an invalid one. */
-  verifyWebhook(req: Request): Promise<WebhookResult>;
-  refund(input: RefundInput): Promise<RefundResult>;
-}
-```
-
-`src/lib/payments/index.ts` exports `getProvider(id)` from a registry keyed by `id`, and the active provider is chosen through env/config. Adding a gateway takes one new file in `providers/` plus a registry entry.
-
-### Refunds
-
-A refund is an admin action, or happens automatically from `declined`, `expired` or `cancelled`. It calls `provider.refund()`, inserts a `payments` row with `kind = 'refund'`, then moves the booking to `refunded`. Refund policy is still open (see the questions section).
+- The actual MDR. The pricing page says 2.9% + Rs 30 for cards; a help article says a flat 2.5%. The defaults use the former, and admins can change them in Settings.
+- Whether the webhook's `data.amount` is in paisa. If it isn't, amounts won't match: the webhook logs an error and the return page still credits the top-up.
+- Whether JazzCash is supported.
+- Legal: SBP's EMI rules on stored value. The wallet is designed as closed-loop, non-withdrawable credit.
 
 ---
 

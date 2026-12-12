@@ -71,4 +71,38 @@ export const platformSettingsSchema = z.object({
     .int("Use whole hours")
     .min(1, "Minimum 1 hour")
     .max(720, "Maximum 720 hours"),
+  serviceFeePct: z.coerce
+    .number({ error: "Enter a valid service fee %" })
+    .min(0, "Minimum is 0%")
+    .max(50, "Maximum is 50%"),
+  topupFeePct: z.coerce
+    .number({ error: "Enter a valid processing fee %" })
+    .min(0, "Minimum is 0%")
+    .max(20, "Maximum is 20%"),
+  topupFeeFixedPkr: z.coerce
+    .number({ error: "Enter an amount" })
+    .int("Use whole rupees")
+    .min(0, "Minimum is 0")
+    .max(1000, "Maximum is PKR 1,000"),
+  minTopupPkr: z.coerce
+    .number({ error: "Enter an amount" })
+    .int("Use whole rupees")
+    .min(1, "Minimum is PKR 1"),
+  maxTopupPkr: z.coerce
+    .number({ error: "Enter an amount" })
+    .int("Use whole rupees")
+    .min(1, "Minimum is PKR 1"),
+}).refine((v) => v.maxTopupPkr >= v.minTopupPkr, {
+  message: "Must be at least the minimum top-up",
+  path: ["maxTopupPkr"],
+});
+
+export const walletAdjustSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Enter the customer's email"),
+  amountPkr: z.coerce
+    .number({ error: "Enter an amount" })
+    .int("Use whole rupees")
+    .refine((n) => n !== 0, "Use a positive amount to credit, negative to debit")
+    .refine((n) => Math.abs(n) <= 1_000_000, "That amount is too large"),
+  note: z.string().trim().min(3, "Add a reason").max(300, "Keep the reason under 300 characters"),
 });

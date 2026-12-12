@@ -34,8 +34,15 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/c", destination: "/categories", permanent: false },
-      { source: "/favourites", destination: "/saved", permanent: false },
-      { source: "/favorites", destination: "/saved", permanent: false },
+      // Customer pages live in the /account dashboard; the old URLs keep working (query strings carry over).
+      { source: "/favourites", destination: "/account/favourites", permanent: false },
+      { source: "/favorites", destination: "/account/favourites", permanent: false },
+      { source: "/saved", destination: "/account/favourites", permanent: false },
+      { source: "/orders", destination: "/account/orders", permanent: false },
+      { source: "/orders/:id", destination: "/account/orders/:id", permanent: false },
+      { source: "/wallet", destination: "/account/wallet", permanent: false },
+      { source: "/wallet/topup/return", destination: "/account/wallet/topup/return", permanent: false },
+      { source: "/settings", destination: "/account/profile", permanent: false },
     ];
   },
 };

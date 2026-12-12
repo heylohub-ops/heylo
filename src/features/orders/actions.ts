@@ -10,13 +10,12 @@ import { cancelOrderSchema, disputeOrderSchema, orderHelpSchema, reviewOrderSche
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "");
 
 export async function completeOrderAction(bookingId: string): Promise<{ error?: string }> {
-  await requireUser(`/orders/${bookingId}`);
+  await requireUser(`/account/orders/${bookingId}`);
   const supabase = await createClient();
   const { error } = await supabase.rpc("customer_complete_booking", { p_booking_id: bookingId });
   if (error) return { error: error.message || "Could not complete this order." };
 
-  revalidatePath("/orders");
-  revalidatePath(`/orders/${bookingId}`);
+  revalidatePath("/account", "layout");
   revalidatePath("/studio/earnings");
   revalidatePath("/admin/bookings");
   return {};
@@ -24,7 +23,7 @@ export async function completeOrderAction(bookingId: string): Promise<{ error?: 
 
 export async function disputeOrderAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const bookingId = text(formData, "bookingId");
-  await requireUser(`/orders/${bookingId}`);
+  await requireUser(`/account/orders/${bookingId}`);
 
   const values = { reason: text(formData, "reason") };
   const parsed = disputeOrderSchema.safeParse({ bookingId, ...values });
@@ -37,8 +36,7 @@ export async function disputeOrderAction(_prev: FormState, formData: FormData): 
   });
   if (error) return { error: error.message || "Could not report this issue.", values };
 
-  revalidatePath("/orders");
-  revalidatePath(`/orders/${bookingId}`);
+  revalidatePath("/account", "layout");
   revalidatePath("/admin/bookings");
   revalidatePath("/admin/support");
   return { message: "Issue reported. Our team has paused completion and will review this order." };
@@ -46,7 +44,7 @@ export async function disputeOrderAction(_prev: FormState, formData: FormData): 
 
 export async function cancelOrderAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const bookingId = text(formData, "bookingId");
-  await requireUser(`/orders/${bookingId}`);
+  await requireUser(`/account/orders/${bookingId}`);
 
   const values = { reason: text(formData, "reason") };
   const parsed = cancelOrderSchema.safeParse({ bookingId, ...values });
@@ -59,8 +57,7 @@ export async function cancelOrderAction(_prev: FormState, formData: FormData): P
   });
   if (error) return { error: error.message || "Could not cancel this order.", values };
 
-  revalidatePath("/orders");
-  revalidatePath(`/orders/${bookingId}`);
+  revalidatePath("/account", "layout");
   revalidatePath("/studio/requests");
   revalidatePath("/admin/bookings");
   return { message: "Order cancelled." };
@@ -68,7 +65,7 @@ export async function cancelOrderAction(_prev: FormState, formData: FormData): P
 
 export async function submitOrderReviewAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const bookingId = text(formData, "bookingId");
-  const user = await requireUser(`/orders/${bookingId}`);
+  const user = await requireUser(`/account/orders/${bookingId}`);
 
   const values = {
     rating: text(formData, "rating"),
@@ -123,8 +120,7 @@ export async function submitOrderReviewAction(_prev: FormState, formData: FormDa
   }
 
   const slug = (booking.talents as unknown as { slug?: string } | null)?.slug;
-  revalidatePath("/orders");
-  revalidatePath(`/orders/${bookingId}`);
+  revalidatePath("/account", "layout");
   revalidatePath("/studio/reviews");
   if (slug) revalidatePath(`/t/${slug}`);
   updateTag(TALENTS_TAG);
@@ -133,7 +129,7 @@ export async function submitOrderReviewAction(_prev: FormState, formData: FormDa
 
 export async function submitOrderHelpAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const bookingId = text(formData, "bookingId");
-  const user = await requireUser(`/orders/${bookingId}`);
+  const user = await requireUser(`/account/orders/${bookingId}`);
 
   const values = {
     subject: text(formData, "subject"),
@@ -156,8 +152,7 @@ export async function submitOrderHelpAction(_prev: FormState, formData: FormData
     return { error: "Could not send support message. Please try again.", values };
   }
 
-  revalidatePath(`/orders/${bookingId}`);
-  revalidatePath("/settings");
+  revalidatePath("/account", "layout");
   revalidatePath("/admin/support");
   return { message: "Support ticket opened for this order." };
 }

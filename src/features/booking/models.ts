@@ -1,19 +1,9 @@
-import {
-  Cake,
-  CreditCard,
-  Flame,
-  Gift,
-  Heart,
-  Landmark,
-  Laugh,
-  Moon,
-  Smartphone,
-  Sparkles,
-  Wallet,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
+import { Cake, Flame, Gift, Heart, Laugh, Lightbulb, Megaphone, Moon, Sparkles, Zap, type LucideIcon } from "lucide-react";
 import type { TalentProfile, TalentService } from "@/data/talent-profile";
+import { serviceFeeFor } from "@/features/wallet/fees";
+
+/** Longest brief a customer can write for the creator. */
+export const MAX_INSTRUCTIONS = 250;
 
 /** The subset of a talent profile the checkout needs, so the client bundle stays small. */
 export type BookingTalent = Pick<
@@ -41,11 +31,11 @@ export type OccasionId =
   | "just_because"
   | "eid"
   | "roast"
+  | "advice"
+  | "shoutout"
   | "other";
 
 export type ToneId = "heartfelt" | "funny" | "hype" | "calm";
-
-export type PaymentMethodId = "card" | "jazzcash" | "easypaisa" | "bank";
 
 export type BookingDraft = {
   serviceId: string;
@@ -55,11 +45,8 @@ export type BookingDraft = {
   isGift: boolean;
   instructions: string;
   tone: ToneId;
-  pronunciation: string;
   avoid: string;
   deliveryDate: string;
-  allowShare: boolean;
-  paymentMethod: PaymentMethodId;
   acceptTerms: boolean;
 };
 
@@ -82,6 +69,8 @@ export const OCCASIONS: { id: OccasionId; label: string; icon: LucideIcon }[] = 
   { id: "just_because", label: "Just because", icon: Sparkles },
   { id: "eid", label: "Eid", icon: Moon },
   { id: "roast", label: "Roast", icon: Flame },
+  { id: "advice", label: "Advice", icon: Lightbulb },
+  { id: "shoutout", label: "Shoutout", icon: Megaphone },
   { id: "other", label: "Something else", icon: Gift },
 ];
 
@@ -90,18 +79,6 @@ export const TONES: { id: ToneId; label: string; hint: string; icon: LucideIcon 
   { id: "funny", label: "Funny", hint: "Playful, light teasing", icon: Laugh },
   { id: "hype", label: "Hype", hint: "Big energy, loud cheers", icon: Zap },
   { id: "calm", label: "Calm", hint: "Gentle and reassuring", icon: Sparkles },
-];
-
-export const PAYMENT_METHODS: {
-  id: PaymentMethodId;
-  label: string;
-  description: string;
-  icon: LucideIcon;
-}[] = [
-  { id: "card", label: "Debit or credit card", description: "Visa and Mastercard", icon: CreditCard },
-  { id: "jazzcash", label: "JazzCash", description: "Pay from your JazzCash wallet", icon: Smartphone },
-  { id: "easypaisa", label: "easypaisa", description: "Pay from your easypaisa wallet", icon: Wallet },
-  { id: "bank", label: "Bank transfer", description: "IBFT from any Pakistani bank", icon: Landmark },
 ];
 
 /** A creator coupon the customer applied. The server re-checks it when the order is placed. */
@@ -116,12 +93,13 @@ export type BookingTotals = {
 
 /**
  * Preview of what the customer will pay. Mirrors customer_create_booking() in SQL, which is
- * the source of truth: no customer fee at launch, coupon discount rounded to whole PKR.
+ * the source of truth: coupon discount rounded to whole PKR, then the service fee as a % of
+ * the discounted subtotal, added on top.
  */
-export function calculateTotals(price: number, percentOff: number | null): BookingTotals {
+export function calculateTotals(price: number, percentOff: number | null, serviceFeePct = 0): BookingTotals {
   const discount = percentOff ? Math.min(price, Math.round((price * percentOff) / 100)) : 0;
-  const fee = 0;
-  return { subtotal: price, fee, discount, total: Math.max(0, price + fee - discount) };
+  const fee = serviceFeeFor(price - discount, serviceFeePct);
+  return { subtotal: price, fee, discount, total: Math.max(0, price - discount) + fee };
 }
 
 export function occasionLabel(id: OccasionId | ""): string {

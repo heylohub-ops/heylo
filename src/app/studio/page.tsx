@@ -5,6 +5,7 @@ import { buttonClass } from "@/components/ui/button";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Banknote, Clock, Heart, Inbox, Star } from "lucide-react";
+import { greeting } from "@/lib/greeting";
 import { cn, formatPKR } from "@/lib/utils";
 import { AvailabilityForm } from "@/features/studio/components/availability-form";
 import { StudioHero } from "@/features/studio/components/studio-hero";
@@ -13,10 +14,6 @@ import { BookingStatusBadge, dueLabel } from "@/features/studio/components/booki
 import { CopyLinkButton } from "@/features/studio/components/copy-link-button";
 import { buildChecklist, getMyBookings, getMyServices, getRequestCounts, getStudioStats, getStudioTrends, requireTalent } from "@/features/studio/queries";
 
-function greeting() {
-  const hour = Number(new Date().toLocaleString("en-GB", { hour: "numeric", hour12: false, timeZone: "Asia/Karachi" }));
-  return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-}
 
 export default async function StudioOverviewPage() {
   await connection();

@@ -1,4 +1,4 @@
-import { Banknote, CheckCircle2, Clock, Coins, RotateCcw, Wallet } from "lucide-react";
+import { Banknote, CheckCircle2, Clock, Coins, Percent, RotateCcw, Wallet } from "lucide-react";
 import { PAYOUT_METHODS } from "@/features/studio/schemas";
 import { AdminPayoutActions } from "@/features/admin/components/payout-actions";
 import { PageTitle, Panel, formatDate } from "@/features/admin/components/admin-ui";
@@ -40,6 +40,14 @@ export default async function AdminPayoutsPage() {
           value={summary.commissionPkr}
           prefix="PKR "
           note="Platform revenue on completed orders"
+        />
+        <StatTile
+          label="Service fees"
+          icon={Percent}
+          tone="emerald"
+          value={summary.serviceFeesPkr}
+          prefix="PKR "
+          note="Customer service fees on paid orders (kept on refunds)"
         />
         <StatTile
           label="Creator earnings"

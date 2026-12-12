@@ -124,7 +124,7 @@ async function BrowseContent({ searchParams }: { searchParams: BrowseSearchParam
               <Link href="/categories" className={buttonClass("outline")}>
                 All categories
               </Link>
-              <Link href="/saved" className={buttonClass("outline")}>
+              <Link href="/account/favourites" className={buttonClass("outline")}>
                 Saved stars
               </Link>
               <Link href="/join" className={buttonClass("primary")}>

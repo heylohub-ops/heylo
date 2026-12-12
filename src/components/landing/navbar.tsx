@@ -126,7 +126,7 @@ export function Navbar({ account, mobileAccount }: { account?: React.ReactNode; 
 
               <ThemeToggle className="size-9" />
               <Link
-                href="/saved"
+                href="/account/favourites"
                 aria-label="Saved stars"
                 className={cn(
                   "grid size-9 place-items-center rounded-md text-fg/70 transition hover:bg-surface-2 hover:text-brand",

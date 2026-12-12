@@ -14,6 +14,7 @@ import {
   payoutActionSchema,
   platformSettingsSchema,
   ticketUpdateSchema,
+  walletAdjustSchema,
 } from "./schemas";
 
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "");
@@ -176,7 +177,15 @@ export async function updateBookingStatus(_prev: FormState, formData: FormData):
     const { error: refundErr } = await supabase.from("bookings").update({ status: "refunded" }).eq("id", bookingId);
     if (refundErr) return { error: refundErr.message };
 
-    if (booking.total_pkr > 0) {
+    // Wallet-paid bookings are refunded to the wallet by the bookings_after_write trigger
+    // (subtotal back, service fee kept). Only older, pre-wallet bookings need a manual record.
+    const { count: walletCharges } = await supabase
+      .from("payments")
+      .select("id", { count: "exact", head: true })
+      .eq("booking_id", bookingId)
+      .eq("provider", "wallet")
+      .eq("kind", "charge");
+    if (booking.total_pkr > 0 && !walletCharges) {
       await supabase.from("payments").insert({
         booking_id: bookingId,
         kind: "refund",
@@ -347,6 +356,11 @@ export async function updatePlatformSettings(_prev: FormState, formData: FormDat
     platformFeePct: text(formData, "platformFeePct"),
     autoCompleteHours: text(formData, "autoCompleteHours"),
     disputeWindowHours: text(formData, "disputeWindowHours"),
+    serviceFeePct: text(formData, "serviceFeePct"),
+    topupFeePct: text(formData, "topupFeePct"),
+    topupFeeFixedPkr: text(formData, "topupFeeFixedPkr"),
+    minTopupPkr: text(formData, "minTopupPkr"),
+    maxTopupPkr: text(formData, "maxTopupPkr"),
   };
   const testPaymentsEnabled = formData.get("testPaymentsEnabled") === "on";
   const parsed = platformSettingsSchema.safeParse(values);
@@ -360,6 +374,11 @@ export async function updatePlatformSettings(_prev: FormState, formData: FormDat
       auto_complete_hours: parsed.data.autoCompleteHours,
       dispute_window_hours: parsed.data.disputeWindowHours,
       test_payments_enabled: testPaymentsEnabled,
+      service_fee_pct: parsed.data.serviceFeePct,
+      topup_fee_pct: parsed.data.topupFeePct,
+      topup_fee_fixed_pkr: parsed.data.topupFeeFixedPkr,
+      min_topup_pkr: parsed.data.minTopupPkr,
+      max_topup_pkr: parsed.data.maxTopupPkr,
     },
     { onConflict: "id" },
   );
@@ -371,6 +390,43 @@ export async function updatePlatformSettings(_prev: FormState, formData: FormDat
 
   revalidatePath("/admin/settings");
   revalidatePath("/studio/services");
+  revalidatePath("/account", "layout");
   updateTag("platform-settings");
   return { message: "Platform settings saved." };
+}
+
+/** Credit or debit a customer's wallet with a reason. Goes through admin_wallet_adjust() so the ledger stays in sync. */
+export async function adjustWallet(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin("/admin/wallets");
+
+  const values = {
+    email: text(formData, "email"),
+    amountPkr: text(formData, "amountPkr"),
+    note: text(formData, "note"),
+  };
+  const parsed = walletAdjustSchema.safeParse(values);
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
+
+  const supabase = await createClient();
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("id")
+    .ilike("email", parsed.data.email)
+    .maybeSingle();
+  if (!profile) return { fieldErrors: { email: "No user with that email." }, values };
+
+  const { data, error } = await supabase.rpc("admin_wallet_adjust", {
+    p_customer: profile.id,
+    p_amount_pkr: parsed.data.amountPkr,
+    p_note: parsed.data.note,
+  });
+  if (error) {
+    console.error("adjustWallet failed", error);
+    const message = error.message === "insufficient_funds" ? "That debit is more than the wallet balance." : error.message;
+    return { error: message, values };
+  }
+
+  revalidatePath("/admin/wallets");
+  const balance = (data as { balance_after?: number } | null)?.balance_after;
+  return { message: `Wallet updated. New balance: PKR ${Number(balance ?? 0).toLocaleString("en-PK")}.` };
 }

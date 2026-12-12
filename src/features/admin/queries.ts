@@ -473,7 +473,7 @@ export type AdminPaymentItem = {
 export async function getAdminPaymentsAndPayouts() {
   const supabase = await createClient();
   const [bookingsRes, paymentsRes, payoutsRes, accountsRes] = await Promise.all([
-    supabase.from("bookings").select("status, total_pkr, platform_fee_pkr, talent_earnings_pkr"),
+    supabase.from("bookings").select("status, total_pkr, platform_fee_pkr, talent_earnings_pkr, customer_fee_pkr, paid_at"),
     supabase
       .from("payments")
       .select("id, booking_id, kind, provider, method, provider_ref, amount_pkr, status, created_at, bookings(ref_code)")
@@ -492,12 +492,17 @@ export async function getAdminPaymentsAndPayouts() {
   let gmvPkr = 0;
   let commissionPkr = 0;
   let creatorEarningsPkr = 0;
+  let serviceFeesPkr = 0;
   for (const b of (bookingsRes.data ?? []) as {
     status: BookingStatus;
     total_pkr: number;
     platform_fee_pkr: number;
     talent_earnings_pkr: number;
+    customer_fee_pkr: number;
+    paid_at: string | null;
   }[]) {
+    // The service fee is kept even when the order is later refunded, so count every paid order.
+    if (b.paid_at) serviceFeesPkr += b.customer_fee_pkr ?? 0;
     if (["paid", "accepted", "in_progress", "delivered", "completed", "disputed"].includes(b.status)) {
       gmvPkr += b.total_pkr;
     }
@@ -593,7 +598,7 @@ export async function getAdminPaymentsAndPayouts() {
   const paidOutPkr = payouts.filter((p) => p.status === "paid").reduce((sum, p) => sum + p.amountPkr, 0);
 
   return {
-    summary: { gmvPkr, commissionPkr, creatorEarningsPkr, pendingPayoutsPkr, paidOutPkr, refundsPkr },
+    summary: { gmvPkr, commissionPkr, serviceFeesPkr, creatorEarningsPkr, pendingPayoutsPkr, paidOutPkr, refundsPkr },
     payouts,
     payments,
   };
@@ -709,6 +714,11 @@ export type PlatformSettings = {
   autoCompleteHours: number;
   disputeWindowHours: number;
   testPaymentsEnabled: boolean;
+  serviceFeePct: number;
+  topupFeePct: number;
+  topupFeeFixedPkr: number;
+  minTopupPkr: number;
+  maxTopupPkr: number;
   updatedAt: string | null;
 };
 
@@ -716,17 +726,143 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("platform_settings")
-    .select("platform_fee_pct, auto_complete_hours, dispute_window_hours, test_payments_enabled, updated_at")
+    .select(
+      "platform_fee_pct, auto_complete_hours, dispute_window_hours, test_payments_enabled, service_fee_pct, topup_fee_pct, topup_fee_fixed_pkr, min_topup_pkr, max_topup_pkr, updated_at",
+    )
     .maybeSingle();
   if (error) console.error("getPlatformSettings failed", error);
   if (!data) {
-    return { platformFeePct: 20, autoCompleteHours: 72, disputeWindowHours: 72, testPaymentsEnabled: true, updatedAt: null };
+    return {
+      platformFeePct: 20,
+      autoCompleteHours: 72,
+      disputeWindowHours: 72,
+      testPaymentsEnabled: true,
+      serviceFeePct: 0,
+      topupFeePct: 2.9,
+      topupFeeFixedPkr: 30,
+      minTopupPkr: 500,
+      maxTopupPkr: 100000,
+      updatedAt: null,
+    };
   }
   return {
     platformFeePct: Number(data.platform_fee_pct),
     autoCompleteHours: data.auto_complete_hours,
     disputeWindowHours: data.dispute_window_hours,
     testPaymentsEnabled: Boolean(data.test_payments_enabled),
+    serviceFeePct: Number(data.service_fee_pct ?? 0),
+    topupFeePct: Number(data.topup_fee_pct ?? 2.9),
+    topupFeeFixedPkr: Number(data.topup_fee_fixed_pkr ?? 30),
+    minTopupPkr: Number(data.min_topup_pkr ?? 500),
+    maxTopupPkr: Number(data.max_topup_pkr ?? 100000),
     updatedAt: data.updated_at,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Wallets & top-ups
+// ---------------------------------------------------------------------------
+
+type ProfileRef = { full_name: string | null; email: string | null } | null;
+const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? (v[0] ?? null) : v);
+
+export type AdminWalletRow = {
+  customerId: string;
+  name: string | null;
+  email: string | null;
+  balancePkr: number;
+  updatedAt: string;
+};
+
+export type AdminTopupRow = {
+  id: string;
+  customerName: string | null;
+  customerEmail: string | null;
+  creditPkr: number;
+  feePkr: number;
+  chargedPkr: number;
+  provider: string;
+  tracker: string | null;
+  status: "initiated" | "succeeded" | "failed" | "expired";
+  createdAt: string;
+};
+
+export type AdminWebhookIssue = {
+  id: number;
+  type: string;
+  tracker: string | null;
+  error: string;
+  receivedAt: string;
+};
+
+export async function getAdminWallets() {
+  const supabase = await createClient();
+  const [walletsRes, topupsRes, issuesRes] = await Promise.all([
+    supabase
+      .from("wallets")
+      .select("customer_id, balance_pkr, updated_at, profiles(full_name, email)")
+      .order("balance_pkr", { ascending: false })
+      .limit(200),
+    supabase
+      .from("wallet_topups")
+      .select("id, credit_pkr, fee_pkr, charged_pkr, provider, tracker, status, created_at, profiles(full_name, email)")
+      .order("created_at", { ascending: false })
+      .limit(100),
+    supabase
+      .from("payment_webhook_events")
+      .select("id, type, tracker, error, received_at")
+      .not("error", "is", null)
+      .order("received_at", { ascending: false })
+      .limit(20),
+  ]);
+  logErrors("getAdminWallets", { walletsRes, topupsRes, issuesRes });
+
+  const wallets: AdminWalletRow[] = (walletsRes.data ?? []).map((w) => {
+    const p = one(w.profiles as ProfileRef | ProfileRef[]);
+    return {
+      customerId: w.customer_id as string,
+      name: p?.full_name ?? null,
+      email: p?.email ?? null,
+      balancePkr: Number(w.balance_pkr),
+      updatedAt: w.updated_at as string,
+    };
+  });
+
+  const topups: AdminTopupRow[] = (topupsRes.data ?? []).map((t) => {
+    const p = one(t.profiles as ProfileRef | ProfileRef[]);
+    return {
+      id: t.id as string,
+      customerName: p?.full_name ?? null,
+      customerEmail: p?.email ?? null,
+      creditPkr: Number(t.credit_pkr),
+      feePkr: Number(t.fee_pkr),
+      chargedPkr: Number(t.charged_pkr),
+      provider: t.provider as string,
+      tracker: (t.tracker as string | null) ?? null,
+      status: t.status as AdminTopupRow["status"],
+      createdAt: t.created_at as string,
+    };
+  });
+
+  const issues: AdminWebhookIssue[] = (issuesRes.data ?? []).map((e) => ({
+    id: e.id as number,
+    type: e.type as string,
+    tracker: (e.tracker as string | null) ?? null,
+    error: e.error as string,
+    receivedAt: e.received_at as string,
+  }));
+
+  const succeeded = topups.filter((t) => t.status === "succeeded");
+  return {
+    summary: {
+      totalBalancePkr: wallets.reduce((sum, w) => sum + w.balancePkr, 0),
+      walletCount: wallets.length,
+      // Over the last 100 top-ups shown below.
+      toppedUpPkr: succeeded.reduce((sum, t) => sum + t.creditPkr, 0),
+      processingFeesPkr: succeeded.reduce((sum, t) => sum + t.feePkr, 0),
+    },
+    wallets,
+    topups,
+    issues,
   };
 }

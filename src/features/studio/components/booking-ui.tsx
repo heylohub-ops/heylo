@@ -1,4 +1,5 @@
 import { Gift, Zap } from "lucide-react";
+import { OrderTracker } from "@/components/shared/order-tracker";
 import { cn, formatPKR } from "@/lib/utils";
 import type { BookingStatus, StudioBooking } from "../queries";
 
@@ -66,6 +67,8 @@ export function BookingSummary({ booking, showDue }: { booking: StudioBooking; s
         <span className="ml-auto text-xs text-muted">{booking.refCode}</span>
       </div>
 
+      <OrderTracker variant="compact" order={booking} creatorName="you" audience="creator" />
+
       <div>
         <p className="font-semibold text-fg">
           For {booking.recipientName}
@@ -84,9 +87,7 @@ export function BookingSummary({ booking, showDue }: { booking: StudioBooking; s
       </div>
 
       <p className="whitespace-pre-wrap rounded-md bg-surface-2 p-3 text-sm text-fg">{booking.instructions}</p>
-      <p className="text-xs text-muted">
-        {booking.allowPublicShare ? "The fan allows you to share this video publicly as a sample." : "Private: the fan doesn't allow public sharing."}
-      </p>
+      {booking.allowPublicShare && <p className="text-xs text-muted">The fan allows you to share this video publicly as a sample.</p>}
       {booking.declineReason && <p className="text-xs text-muted">Reason given: {booking.declineReason}</p>}
     </div>
   );
