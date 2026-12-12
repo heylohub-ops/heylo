@@ -4,13 +4,6 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getCurrentUser } from "@/features/auth/queries";
 import { createClient } from "@/lib/supabase/server";
-import { getMyFavoriteIds } from "./queries";
-
-/** Loaded by the client provider after the static page shell renders. */
-export async function loadFavoriteIdsAction(): Promise<{ signedIn: boolean; ids: string[] }> {
-  const ids = await getMyFavoriteIds();
-  return { signedIn: ids !== null, ids: ids ?? [] };
-}
 
 const setFavoriteSchema = z.object({ talentId: z.uuid(), saved: z.boolean() });
 
