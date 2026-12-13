@@ -84,7 +84,7 @@ export function BookingWizard({
   const confirmationRef = useRef<HTMLDivElement>(null);
 
   const service = serviceFor(services, draft.serviceId);
-  const isUrgentService = Boolean(service.isUrgent || service.deliveryHours <= 1);
+  const isUrgentService = Boolean(service.isUrgent);
   const totals = useMemo(
     () => calculateTotals(service.price, appliedPromo?.percentOff ?? null, fees.serviceFeePct, isUrgentService),
     [service.price, appliedPromo, fees.serviceFeePct, isUrgentService],

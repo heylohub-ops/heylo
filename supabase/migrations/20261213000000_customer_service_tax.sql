@@ -28,7 +28,6 @@ declare
   v_code       text := nullif(upper(btrim(coalesce(p_coupon_code, ''))), '');
   discount     integer := 0;
   subtotal     integer;
-  urgent_order boolean;
   service_fee  integer;
   total        integer;
   fee_pct      numeric(5, 2);
@@ -92,11 +91,10 @@ begin
 
   select * into settings from public.platform_settings where id;
 
-  subtotal     := greatest(0, s.price_pkr - discount);
-  urgent_order := s.is_urgent or coalesce(s.delivery_hours, 24) <= 1;
-  service_fee  := round(subtotal * coalesce(settings.service_fee_pct, 0) / 100.0)
-                + case when urgent_order then 50 else 30 end;
-  total        := subtotal + service_fee;
+  subtotal    := greatest(0, s.price_pkr - discount);
+  service_fee := round(subtotal * coalesce(settings.service_fee_pct, 0) / 100.0)
+               + case when s.is_urgent then 50 else 30 end;
+  total       := subtotal + service_fee;
   fee_pct      := coalesce(t.platform_fee_pct_override, settings.platform_fee_pct, 20);
   fee_pkr      := least(subtotal, round(subtotal * fee_pct / 100.0));
   minutes      := coalesce(s.delivery_minutes, s.delivery_hours * 60);
@@ -117,7 +115,7 @@ begin
     recipient_name, from_name, occasion, instructions, is_gift, allow_public_share,
     subtotal_pkr, customer_fee_pkr, total_pkr, platform_fee_pct, platform_fee_pkr
   ) values (
-    uid, t.id, s.id, s.kind, s.title, urgent_order, minutes,
+    uid, t.id, s.id, s.kind, s.title, s.is_urgent, minutes,
     recipient, sender, p_occasion, brief, coalesce(p_is_gift, false), coalesce(p_allow_share, false),
     subtotal, service_fee, total, fee_pct, fee_pkr
   )

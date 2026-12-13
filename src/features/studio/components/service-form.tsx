@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldShell, FormAlert, describedBy, inputClass } from "@/components/ui/field";
 import { cn, formatPKR } from "@/lib/utils";
@@ -29,7 +28,6 @@ export function ServiceForm({
   const trimmed = price.trim();
   const priceNum = trimmed === "" ? Number.NaN : Number(trimmed);
   const isFree = trimmed === "0";
-  const isOneHourInstant = !urgent && deliveryValue.trim() === "1";
   const earn = Number.isFinite(priceNum) && priceNum > 0 ? Math.round(priceNum * (1 - feePct / 100)) : null;
 
   function handlePriceChange(nextRaw: string) {
@@ -106,21 +104,6 @@ export function ServiceForm({
             className={inputClass}
           />
         </FieldShell>
-
-        {isOneHourInstant && (
-          <div
-            role="status"
-            className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-fg"
-          >
-            <Zap className="mt-0.5 size-4 shrink-0 text-amber-500" aria-hidden />
-            <div>
-              <p className="font-semibold">Instant delivery service</p>
-              <p className="mt-0.5 text-muted">
-                Picking 1 hour marks this as an Instant delivery service (60 minutes) and highlights the 1hr delivery badge for fans.
-              </p>
-            </div>
-          </div>
-        )}
       </div>
 
       <div className="grid gap-1.5">
@@ -131,7 +114,6 @@ export function ServiceForm({
           {!urgent && (
             <div className="flex flex-wrap items-center gap-1.5">
               {[
-                { h: "1", label: "1h (Instant)" },
                 { h: "24", label: "24h (Recommended)" },
                 { h: "48", label: "48h" },
                 { h: "72", label: "72h" },
@@ -186,21 +168,6 @@ export function ServiceForm({
             className={inputClass}
           />
         </FieldShell>
-
-        {isOneHourInstant && (
-          <div
-            role="status"
-            className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-fg"
-          >
-            <Zap className="mt-0.5 size-4 shrink-0 text-amber-500" aria-hidden />
-            <div>
-              <p className="font-semibold">Instant delivery service</p>
-              <p className="mt-0.5 text-muted">
-                Picking 1 hour marks this as an Instant delivery service (60 minutes) and highlights the 1hr delivery badge for fans.
-              </p>
-            </div>
-          </div>
-        )}
       </div>
       <Field
         label="Daily limit (optional)"

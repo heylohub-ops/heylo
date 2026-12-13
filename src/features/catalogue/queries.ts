@@ -96,9 +96,7 @@ export function toTalent(row: TalentRow): Talent {
     reviewCount: row.rating_count,
     deliveryHours: cheapest ? serviceHours(cheapest) : 72,
     verified: row.is_verified,
-    urgentAvailable: services.some(
-      (service) => service.is_urgent || (service.delivery_hours !== null && service.delivery_hours <= 1),
-    ),
+    urgentAvailable: services.some((service) => service.is_urgent),
     hasServices: services.length > 0,
   };
 }
@@ -189,25 +187,22 @@ async function getRealTalentProfile(slug: string): Promise<TalentProfile | null>
   const copy = getCategoryCopy(talent.category);
   const firstName = talent.name.split(/\s+/)[0];
 
-  const services: TalentService[] = sortedServices(row).map((service, index) => {
-    const isUrgent = service.is_urgent || (service.delivery_hours !== null && service.delivery_hours <= 1);
-    return {
-      id: service.id,
-      name: service.title,
-      description:
-        service.description ??
-        (isUrgent
-          ? `Need it fast? ${firstName} records and delivers within the hour.`
-          : `A personal video recorded by ${firstName} for one person and one moment.`),
-      price: service.price_pkr,
-      deliveryHours: serviceHours(service),
-      includes: isUrgent
-        ? [`Delivered in ${service.delivery_minutes ?? 60} minutes`, "Personalised to your brief"]
-        : ["Personalised to your brief", "Watch and download any time"],
-      popular: index === 0 && !isUrgent,
-      isUrgent,
-    };
-  });
+  const services: TalentService[] = sortedServices(row).map((service, index) => ({
+    id: service.id,
+    name: service.title,
+    description:
+      service.description ??
+      (service.is_urgent
+        ? `Need it fast? ${firstName} records and delivers within the hour.`
+        : `A personal video recorded by ${firstName} for one person and one moment.`),
+    price: service.price_pkr,
+    deliveryHours: serviceHours(service),
+    includes: service.is_urgent
+      ? [`Delivered in ${service.delivery_minutes ?? 60} minutes`, "Personalised to your brief"]
+      : ["Personalised to your brief", "Watch and download any time"],
+    popular: index === 0 && !service.is_urgent,
+    isUrgent: service.is_urgent,
+  }));
 
   const samples: TalentSample[] = ((samplesRes.data ?? []) as { id: string; caption: string | null; storage_path: string }[])
     .map((sample) => ({

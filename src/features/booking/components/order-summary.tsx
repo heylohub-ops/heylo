@@ -97,7 +97,7 @@ export function OrderSummary({
             </p>
           </div>
           <p className="text-right text-[11px] text-muted">
-            Includes {formatPKR(totals.fee)} {service.isUrgent || service.deliveryHours <= 1 ? "urgent " : ""}service tax.
+            Includes {formatPKR(totals.fee)} {service.isUrgent ? "urgent " : ""}service tax.
           </p>
         </div>
       </div>
