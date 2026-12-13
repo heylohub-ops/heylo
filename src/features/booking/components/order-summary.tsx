@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import {
   BadgeCheck,
   ChevronDown,
@@ -11,7 +10,9 @@ import {
   Tag,
 } from "lucide-react";
 import type { TalentService } from "@/data/talent-profile";
-import { cn, formatPKR } from "@/lib/utils";
+import { TalentPortrait } from "@/components/shared/talent-portrait";
+import { isNewCreator } from "@/features/catalogue/rating";
+import { cn, formatPKR, formatServicePrice } from "@/lib/utils";
 import {
   formatISODate,
   occasionLabel,
@@ -40,13 +41,7 @@ export function OrderSummary({
     <div className={cn("overflow-hidden rounded-2xl border border-border bg-surface shadow-xl shadow-brand/5", className)}>
       <div className="flex items-center gap-3 border-b border-border bg-surface-2/60 p-4">
         <div className="relative size-14 shrink-0 overflow-hidden rounded-2xl border border-border bg-surface-2">
-          <Image
-            src={talent.avatarUrl}
-            alt={talent.name}
-            fill
-            sizes="56px"
-            className="object-cover"
-          />
+          <TalentPortrait src={talent.avatarUrl} alt={talent.name} sizes="56px" />
         </div>
         <div className="min-w-0">
           <p className="flex items-center gap-1 truncate text-sm font-bold text-fg">
@@ -55,9 +50,17 @@ export function OrderSummary({
           </p>
           <p className="truncate text-xs text-muted">{talent.categoryLabel}</p>
           <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted">
-            <Star className="size-3 fill-gold text-gold" aria-hidden />
-            <span className="font-semibold text-fg">{talent.rating.toFixed(1)}</span>
-            <span>({talent.reviewCount} reviews)</span>
+            {isNewCreator(talent) ? (
+              <span className="inline-flex items-center rounded-full border border-brand/30 bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-brand">
+                New
+              </span>
+            ) : (
+              <>
+                <Star className="size-3 fill-gold text-gold" aria-hidden />
+                <span className="font-semibold text-fg">{talent.rating.toFixed(1)}</span>
+                <span>({talent.reviewCount} reviews)</span>
+              </>
+            )}
           </p>
         </div>
       </div>
@@ -71,7 +74,7 @@ export function OrderSummary({
               Delivered in {service.deliveryHours}h
             </p>
           </div>
-          <p className="shrink-0 text-sm font-bold text-fg tabular-nums">{formatPKR(totals.subtotal)}</p>
+          <p className="shrink-0 text-sm font-bold text-fg tabular-nums">{formatServicePrice(totals.subtotal)}</p>
         </div>
 
         <dl className="mt-4 space-y-2 border-t border-border pt-4 text-xs">
@@ -82,18 +85,20 @@ export function OrderSummary({
         </dl>
 
         <div className="mt-4 space-y-2 border-t border-border pt-4 text-sm">
-          <PriceRow label="Video" value={formatPKR(totals.subtotal)} />
-          {totals.fee > 0 && <PriceRow label="Service fee" value={formatPKR(totals.fee)} muted />}
+          <PriceRow label="Video" value={formatServicePrice(totals.subtotal)} />
+          {totals.fee > 0 && <PriceRow label="Service tax" value={formatPKR(totals.fee)} muted />}
           {totals.discount > 0 && (
             <PriceRow label="Discount" value={`- ${formatPKR(totals.discount)}`} discount />
           )}
           <div className="flex items-center justify-between border-t border-border pt-3">
             <p className="text-sm font-bold text-fg">Total</p>
             <p className="text-xl font-extrabold tracking-tight text-fg tabular-nums">
-              {formatPKR(totals.total)}
+              {totals.total > 0 ? formatPKR(totals.total) : formatServicePrice(totals.total)}
             </p>
           </div>
-          <p className="text-right text-[11px] text-muted">All prices include applicable taxes.</p>
+          <p className="text-right text-[11px] text-muted">
+            Includes {formatPKR(totals.fee)} {service.isUrgent || service.deliveryHours <= 1 ? "urgent " : ""}service tax.
+          </p>
         </div>
       </div>
 
@@ -135,7 +140,7 @@ export function MobileOrderSummary({
           <span className="text-xs font-normal text-muted">for {talent.firstName}</span>
         </span>
         <span className="flex items-center gap-2">
-          <span className="text-sm font-bold text-fg tabular-nums">{formatPKR(totals.total)}</span>
+          <span className="text-sm font-bold text-fg tabular-nums">{formatServicePrice(totals.total)}</span>
           <ChevronDown
             className="size-4 text-muted transition group-open:rotate-180"
             aria-hidden
@@ -145,11 +150,11 @@ export function MobileOrderSummary({
       <div className="border-t border-border p-4 pt-3">
         <div className="flex items-center justify-between text-xs">
           <span className="text-muted">{service.name}</span>
-          <span className="font-semibold text-fg">{formatPKR(totals.subtotal)}</span>
+          <span className="font-semibold text-fg">{formatServicePrice(totals.subtotal)}</span>
         </div>
         {totals.fee > 0 && (
           <div className="mt-1.5 flex items-center justify-between text-xs">
-            <span className="text-muted">Service fee</span>
+            <span className="text-muted">Service tax</span>
             <span className="font-semibold text-fg">{formatPKR(totals.fee)}</span>
           </div>
         )}
@@ -163,7 +168,7 @@ export function MobileOrderSummary({
         )}
         <div className="mt-2 flex items-center justify-between border-t border-border pt-2 text-sm">
           <span className="font-bold text-fg">Total</span>
-          <span className="font-extrabold text-fg">{formatPKR(totals.total)}</span>
+          <span className="font-extrabold text-fg">{formatServicePrice(totals.total)}</span>
         </div>
         <p className="mt-2 text-[11px] text-muted">
           {draft.occasion ? `${occasionLabel(draft.occasion)} · ` : ""}

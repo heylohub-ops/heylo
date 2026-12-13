@@ -1,13 +1,10 @@
 import { Container } from "@/components/shared/container";
-import { talents } from "@/data/mock";
+import { getCatalogueTalents } from "@/features/catalogue/queries";
 import { HeroSearchForm } from "./hero/hero-search-form";
 import { RingCarousel } from "./hero/ring-carousel";
 
-// The ring's spacing, radius and card sizes are tuned for ten cards, so the
-// hero rotates through a curated slice rather than the full catalogue.
-const featuredTalents = talents.slice(0, 10);
-
-export function Hero() {
+export async function Hero() {
+  const featuredTalents = (await getCatalogueTalents()).slice(0, 10);
   return (
     <section aria-labelledby="hero-title" className="relative isolate overflow-hidden">
       {/* Background glow */}

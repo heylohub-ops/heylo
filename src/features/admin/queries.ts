@@ -266,6 +266,7 @@ export type AdminBooking = {
   instructions: string;
   totalPkr: number;
   subtotalPkr: number;
+  customerFeePkr: number;
   platformFeePct: number;
   platformFeePkr: number;
   talentEarningsPkr: number;
@@ -298,6 +299,7 @@ type AdminBookingRow = {
   instructions: string;
   total_pkr: number;
   subtotal_pkr: number;
+  customer_fee_pkr: number;
   platform_fee_pct: number | string;
   platform_fee_pkr: number;
   talent_earnings_pkr: number;
@@ -342,7 +344,7 @@ export async function getAdminBookings(filter: AdminBookingFilter, q?: string) {
   const { data, error } = await supabase
     .from("bookings")
     .select(
-      "id, ref_code, status, is_urgent, service_title, recipient_name, from_name, occasion, instructions, total_pkr, subtotal_pkr, platform_fee_pct, platform_fee_pkr, talent_earnings_pkr, due_at, paid_at, delivered_at, completed_at, closed_at, decline_reason, created_at, profiles!bookings_customer_id_fkey(full_name, email), talents(id, display_name, slug), occasions(label), deliveries(storage_path, is_current), booking_events(id, type, from_status, to_status, is_internal, data, created_at)",
+      "id, ref_code, status, is_urgent, service_title, recipient_name, from_name, occasion, instructions, total_pkr, subtotal_pkr, customer_fee_pkr, platform_fee_pct, platform_fee_pkr, talent_earnings_pkr, due_at, paid_at, delivered_at, completed_at, closed_at, decline_reason, created_at, profiles!bookings_customer_id_fkey(full_name, email), talents(id, display_name, slug), occasions(label), deliveries(storage_path, is_current), booking_events(id, type, from_status, to_status, is_internal, data, created_at)",
     )
     .order("created_at", { ascending: false })
     .limit(200);
@@ -377,6 +379,7 @@ export async function getAdminBookings(filter: AdminBookingFilter, q?: string) {
         instructions: r.instructions,
         totalPkr: r.total_pkr,
         subtotalPkr: r.subtotal_pkr,
+        customerFeePkr: r.customer_fee_pkr,
         platformFeePct: Number(r.platform_fee_pct),
         platformFeePkr: r.platform_fee_pkr,
         talentEarningsPkr: r.talent_earnings_pkr,
@@ -864,5 +867,68 @@ export async function getAdminWallets() {
     wallets,
     topups,
     issues,
+  };
+}
+
+export type AdminRecommendation = {
+  id: string;
+  creatorName: string;
+  categorySlug: string | null;
+  socialHandle: string | null;
+  reason: string | null;
+  recommenderName: string | null;
+  recommenderEmail: string | null;
+  status: "new" | "reviewing" | "invited" | "joined" | "dismissed";
+  adminNotes: string | null;
+  createdAt: string;
+};
+
+export async function getAdminRecommendations(): Promise<{
+  recommendations: AdminRecommendation[];
+  missingTable: boolean;
+}> {
+  await connection();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("creator_recommendations")
+    .select(
+      "id, creator_name, category_slug, social_handle, reason, recommender_name, recommender_email, status, admin_notes, created_at",
+    )
+    .order("created_at", { ascending: false })
+    .limit(200);
+
+  if (error) {
+    if (error.code === "42P01" || error.code === "PGRST205") {
+      return { recommendations: [], missingTable: true };
+    }
+    console.error("getAdminRecommendations failed", error);
+    return { recommendations: [], missingTable: false };
+  }
+
+  return {
+    missingTable: false,
+    recommendations: ((data ?? []) as {
+      id: string;
+      creator_name: string;
+      category_slug: string | null;
+      social_handle: string | null;
+      reason: string | null;
+      recommender_name: string | null;
+      recommender_email: string | null;
+      status: AdminRecommendation["status"];
+      admin_notes: string | null;
+      created_at: string;
+    }[]).map((r) => ({
+      id: r.id,
+      creatorName: r.creator_name,
+      categorySlug: r.category_slug,
+      socialHandle: r.social_handle,
+      reason: r.reason,
+      recommenderName: r.recommender_name,
+      recommenderEmail: r.recommender_email,
+      status: r.status,
+      adminNotes: r.admin_notes,
+      createdAt: r.created_at,
+    })),
   };
 }

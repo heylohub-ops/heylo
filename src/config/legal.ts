@@ -3,7 +3,7 @@ export const legalConfig = {
   productName: "HEYLO",
   legalName: "HEYLO (Pvt) Ltd",
   country: "Pakistan",
-  supportEmail: "support@heylo.pk",
+  supportEmail: "support.heylo@gmail.com",
   privacyEmail: "privacy@heylo.pk",
   lastUpdated: "3 December 2026",
 } as const;

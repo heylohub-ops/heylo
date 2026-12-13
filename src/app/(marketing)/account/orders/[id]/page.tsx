@@ -229,7 +229,7 @@ async function OrderDetailContent({ params }: { params: OrderDetailParams }) {
               </div>
               {order.customerFeePkr > 0 && (
                 <div className="flex justify-between">
-                  <dt className="text-muted">Service fee</dt>
+                  <dt className="text-muted">Service tax</dt>
                   <dd className="tabular-nums text-fg">{formatPKR(order.customerFeePkr)}</dd>
                 </div>
               )}

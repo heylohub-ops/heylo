@@ -7,6 +7,7 @@ import { TalentCard } from "@/components/shared/talent-card";
 import { buttonClass, focusRing } from "@/components/ui/button";
 import type { Talent } from "@/data/mock";
 import { cn } from "@/lib/utils";
+import { isNewCreator } from "../rating";
 import { CatalogueEmptyState } from "./catalogue-ui";
 
 type SortKey = "featured" | "price-asc" | "price-desc" | "rating";
@@ -38,9 +39,13 @@ export function CategoryTalentGrid({
     });
 
     const sorted = [...filtered];
-    if (sort === "price-asc") sorted.sort((a, b) => a.price - b.price);
+    if (sort === "price-asc") {
+      sorted.sort((a, b) => (a.hasServices === false ? Number.MAX_SAFE_INTEGER : a.price) - (b.hasServices === false ? Number.MAX_SAFE_INTEGER : b.price));
+    }
     if (sort === "price-desc") sorted.sort((a, b) => b.price - a.price);
-    if (sort === "rating") sorted.sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount);
+    if (sort === "rating") {
+      sorted.sort((a, b) => Number(isNewCreator(a)) - Number(isNewCreator(b)) || b.rating - a.rating || b.reviewCount - a.reviewCount);
+    }
     return sorted;
   }, [talents, query, sort, instantOnly]);
 

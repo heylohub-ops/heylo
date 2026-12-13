@@ -1,17 +1,19 @@
 import { Star } from "lucide-react";
 import { EmptyState, PageBanner, Panel, formatDate } from "@/components/shared/dashboard-ui";
 import { ReplyForm } from "@/features/studio/components/reply-form";
+import { MIN_RATING_ORDERS } from "@/features/catalogue/rating";
 import { getMyReviews, requireTalent } from "@/features/studio/queries";
 
 export default async function StudioReviewsPage() {
   const talent = await requireTalent("/studio/reviews");
   const reviews = await getMyReviews(talent.id);
+  const hasPublicRating = talent.ratingCount >= MIN_RATING_ORDERS;
 
   return (
     <>
-      <PageBanner title="Reviews" subtitle="What fans said about your videos. You can reply publicly." icon={Star} tone="amber" facts={[{ label: "Average", value: talent.ratingCount ? talent.ratingAvg.toFixed(1) : "–" }, { label: "Reviews", value: talent.ratingCount }]} />
+      <PageBanner title="Reviews" subtitle="What fans said about your videos. You can reply publicly." icon={Star} tone="amber" facts={[{ label: "Average", value: hasPublicRating ? talent.ratingAvg.toFixed(1) : "New" }, { label: "Reviews", value: talent.ratingCount }]} />
 
-      {reviews.length > 0 && (
+      {reviews.length > 0 && hasPublicRating && (
         <Panel title="Rating breakdown" className="mb-6">
           <div className="grid items-center gap-6 sm:grid-cols-[auto_1fr]">
             <div className="text-center sm:px-6">

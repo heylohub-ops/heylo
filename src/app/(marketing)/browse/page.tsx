@@ -28,7 +28,7 @@ type BrowseSearchParams = Promise<Record<string, string | string[] | undefined>>
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
 const CATEGORY_SLUGS = new Set<string>(categories.map((c) => c.slug));
-const PRICE_BANDS = new Set<PriceBand>(["all", "under-10k", "10k-20k", "over-20k"]);
+const PRICE_BANDS = new Set<PriceBand>(["all", "free", "under-10k", "10k-20k", "over-20k"]);
 const DELIVERY_BANDS = new Set<DeliveryBand>(["all", "24h", "48h"]);
 const RATING_BANDS = new Set<RatingBand>(["all", "4.8", "4.9"]);
 const SORT_KEYS = new Set<BrowseSort>(["featured", "price-asc", "price-desc", "rating", "reviews", "fastest"]);
@@ -61,6 +61,7 @@ async function BrowseContent({ searchParams }: { searchParams: BrowseSearchParam
   };
 
   const talents = await getCatalogueTalents();
+  const instantCount = talents.filter((t) => t.urgentAvailable).length;
   const activeCategoryName =
     initial.category !== "all" ? categories.find((c) => c.slug === initial.category)?.name : null;
 
@@ -85,12 +86,12 @@ async function BrowseContent({ searchParams }: { searchParams: BrowseSearchParam
                 {initial.instant ? (
                   <>
                     <Zap className="size-3.5 text-amber-500" aria-hidden />
-                    {catalogueStats.instant} stars with 1hr instant delivery
+                    {instantCount} stars with 1hr instant delivery
                   </>
                 ) : (
                   <>
                     <Sparkles className="size-3.5 text-brand" aria-hidden />
-                    {catalogueStats.stars} stars across {catalogueStats.categories} categories
+                    {talents.length} stars across {catalogueStats.categories} categories
                   </>
                 )}
               </div>
@@ -139,6 +140,19 @@ async function BrowseContent({ searchParams }: { searchParams: BrowseSearchParam
       <section className="py-8 sm:py-10">
         <Container>
           <BrowseExplorer talents={talents} categories={categories} initial={initial} />
+
+          <div className="mt-10 flex flex-col items-start justify-between gap-4 rounded-2xl border border-border bg-surface p-6 sm:flex-row sm:items-center">
+            <div>
+              <h2 className="text-base font-bold text-fg">Don&apos;t see who you&apos;re looking for?</h2>
+              <p className="mt-1 text-sm text-muted">
+                Recommend any celebrity, cricketer, singer or creator and we&apos;ll invite them to HEYLO.
+              </p>
+            </div>
+            <Link href="/recommend" className={buttonClass("outline", "shrink-0")}>
+              Recommend a star
+              <ArrowRight className="size-4" aria-hidden />
+            </Link>
+          </div>
         </Container>
       </section>
 

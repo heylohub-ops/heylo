@@ -199,6 +199,7 @@ export function AdminBookingsExplorer({
                     <p className="font-semibold text-fg tabular-nums">{formatPKR(b.totalPkr)} total</p>
                     <p className="text-xs text-muted tabular-nums">
                       Fee ({b.platformFeePct}%): {formatPKR(b.platformFeePkr)} · Creator: {formatPKR(b.talentEarningsPkr)}
+                      {b.customerFeePkr > 0 ? ` · Tax: ${formatPKR(b.customerFeePkr)}` : ""}
                     </p>
                   </div>
                 </div>

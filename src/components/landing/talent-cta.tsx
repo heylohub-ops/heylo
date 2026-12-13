@@ -39,9 +39,17 @@ export function TalentCta() {
               A few minutes of your time can become someone&apos;s favorite memory.
             </p>
           </div>
-          <Suspense fallback={ctaButton}>
-            <TalentCtaAction />
-          </Suspense>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/recommend"
+              className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-md border border-border bg-surface px-4 py-3 text-sm font-semibold text-fg transition hover:border-brand hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg md:self-auto"
+            >
+              Recommend a star
+            </Link>
+            <Suspense fallback={ctaButton}>
+              <TalentCtaAction />
+            </Suspense>
+          </div>
         </div>
 
         <div className="mt-8 flex flex-col gap-4 border-t border-border pt-6 md:flex-row md:items-center md:justify-between">

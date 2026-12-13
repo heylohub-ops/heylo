@@ -91,15 +91,26 @@ export type BookingTotals = {
   total: number;
 };
 
+export const STANDARD_SERVICE_TAX_PKR = 30;
+export const URGENT_SERVICE_TAX_PKR = 50;
+
 /**
  * Preview of what the customer will pay. Mirrors customer_create_booking() in SQL, which is
- * the source of truth: coupon discount rounded to whole PKR, then the service fee as a % of
- * the discounted subtotal, added on top.
+ * the source of truth: coupon discount rounded to whole PKR, then service tax (PKR 30 standard
+ * / PKR 50 urgent) plus any configured % service fee on the discounted subtotal.
  */
-export function calculateTotals(price: number, percentOff: number | null, serviceFeePct = 0): BookingTotals {
+export function calculateTotals(
+  price: number,
+  percentOff: number | null,
+  serviceFeePct = 0,
+  isUrgent = false,
+): BookingTotals {
   const discount = percentOff ? Math.min(price, Math.round((price * percentOff) / 100)) : 0;
-  const fee = serviceFeeFor(price - discount, serviceFeePct);
-  return { subtotal: price, fee, discount, total: Math.max(0, price - discount) + fee };
+  const discountedSubtotal = Math.max(0, price - discount);
+  const fee =
+    serviceFeeFor(discountedSubtotal, serviceFeePct) +
+    (isUrgent ? URGENT_SERVICE_TAX_PKR : STANDARD_SERVICE_TAX_PKR);
+  return { subtotal: price, fee, discount, total: discountedSubtotal + fee };
 }
 
 export function occasionLabel(id: OccasionId | ""): string {

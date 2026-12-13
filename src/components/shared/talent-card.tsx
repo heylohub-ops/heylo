@@ -1,9 +1,10 @@
-import Image from "next/image";
 import Link from "next/link";
 import { BadgeCheck, Play, Star, Zap } from "lucide-react";
+import { TalentPortrait } from "@/components/shared/talent-portrait";
 import type { Talent } from "@/data/mock";
+import { isNewCreator } from "@/features/catalogue/rating";
 import { FavoriteButton } from "@/features/favorites/components/favorite-button";
-import { cn, formatPKR } from "@/lib/utils";
+import { cn, formatServicePrice } from "@/lib/utils";
 
 /**
  * Portrait talent card used in Top 10, browse and search results. The heart is a sibling of the
@@ -14,12 +15,11 @@ export function TalentCard({ talent, rank, className }: { talent: Talent; rank?:
     <div className={cn("group relative w-full", className)}>
       <Link href={`/t/${talent.slug}`} className="block w-full">
         <div className="relative aspect-[4/5] overflow-hidden rounded-2xl border border-border bg-surface-2 shadow-sm">
-          <Image
+          <TalentPortrait
             src={talent.avatarUrl}
             alt={talent.name}
-            fill
             sizes="(max-width: 640px) 60vw, 240px"
-            className="object-cover transition duration-500 group-hover:scale-105"
+            className="transition duration-500 group-hover:scale-105"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
           {talent.urgentAvailable && (
@@ -66,11 +66,19 @@ export function TalentCard({ talent, rank, className }: { talent: Talent; rank?:
             {talent.categoryLabel} · {talent.demo ? "Demo profile" : "Personal video"}
           </p>
           <div className="flex items-center justify-between text-sm">
-            <span className="font-semibold text-fg">{formatPKR(talent.price)}</span>
-            <span className="inline-flex items-center gap-1 text-xs text-muted">
-              <Star className="size-3.5 fill-gold text-gold" aria-hidden />
-              {talent.rating.toFixed(1)} ({talent.reviewCount})
+            <span className={talent.hasServices !== false ? "font-semibold text-fg" : "text-xs font-medium text-muted"}>
+              {formatServicePrice(talent.price, talent.hasServices !== false)}
             </span>
+            {isNewCreator(talent) ? (
+              <span className="inline-flex items-center rounded-full border border-brand/30 bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand">
+                New
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-xs text-muted">
+                <Star className="size-3.5 fill-gold text-gold" aria-hidden />
+                {talent.rating.toFixed(1)} ({talent.reviewCount})
+              </span>
+            )}
           </div>
         </div>
       </Link>

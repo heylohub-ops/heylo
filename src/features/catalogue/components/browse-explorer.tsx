@@ -16,9 +16,10 @@ import { TalentCard } from "@/components/shared/talent-card";
 import { buttonClass, focusRing } from "@/components/ui/button";
 import type { Category, CategorySlug, Talent } from "@/data/mock";
 import { cn } from "@/lib/utils";
+import { isNewCreator } from "../rating";
 import { CatalogueEmptyState } from "./catalogue-ui";
 
-export type PriceBand = "all" | "under-10k" | "10k-20k" | "over-20k";
+export type PriceBand = "all" | "free" | "under-10k" | "10k-20k" | "over-20k";
 export type DeliveryBand = "all" | "24h" | "48h";
 export type RatingBand = "all" | "4.8" | "4.9";
 export type BrowseSort = "featured" | "price-asc" | "price-desc" | "rating" | "reviews" | "fastest";
@@ -36,6 +37,7 @@ export type InitialBrowseFilters = {
 
 const PRICE_OPTIONS: { value: PriceBand; label: string }[] = [
   { value: "all", label: "Any price" },
+  { value: "free", label: "Free (PKR 0)" },
   { value: "under-10k", label: "Under PKR 10,000" },
   { value: "10k-20k", label: "PKR 10,000 – 20,000" },
   { value: "over-20k", label: "PKR 20,000+" },
@@ -134,13 +136,14 @@ export function BrowseExplorer({
       if (filters.category !== "all" && t.category !== filters.category) return false;
       if (filters.instant && !t.urgentAvailable) return false;
       if (filters.verifiedOnly && !t.verified) return false;
-      if (filters.price === "under-10k" && t.price >= 10000) return false;
+      if (filters.price === "free" && (t.hasServices === false || t.price > 0)) return false;
+      if (filters.price === "under-10k" && (t.hasServices === false || t.price >= 10000)) return false;
       if (filters.price === "10k-20k" && (t.price < 10000 || t.price > 20000)) return false;
       if (filters.price === "over-20k" && t.price <= 20000) return false;
       if (filters.delivery === "24h" && t.deliveryHours > 24) return false;
       if (filters.delivery === "48h" && t.deliveryHours > 48) return false;
-      if (filters.rating === "4.8" && t.rating < 4.8) return false;
-      if (filters.rating === "4.9" && t.rating < 4.9) return false;
+      if (filters.rating === "4.8" && (isNewCreator(t) || t.rating < 4.8)) return false;
+      if (filters.rating === "4.9" && (isNewCreator(t) || t.rating < 4.9)) return false;
       if (needle) {
         const match =
           t.name.toLowerCase().includes(needle) ||
@@ -152,9 +155,13 @@ export function BrowseExplorer({
     });
 
     const sorted = [...list];
-    if (filters.sort === "price-asc") sorted.sort((a, b) => a.price - b.price);
+    if (filters.sort === "price-asc") {
+      sorted.sort((a, b) => (a.hasServices === false ? Number.MAX_SAFE_INTEGER : a.price) - (b.hasServices === false ? Number.MAX_SAFE_INTEGER : b.price));
+    }
     if (filters.sort === "price-desc") sorted.sort((a, b) => b.price - a.price);
-    if (filters.sort === "rating") sorted.sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount);
+    if (filters.sort === "rating") {
+      sorted.sort((a, b) => Number(isNewCreator(a)) - Number(isNewCreator(b)) || b.rating - a.rating || b.reviewCount - a.reviewCount);
+    }
     if (filters.sort === "reviews") sorted.sort((a, b) => b.reviewCount - a.reviewCount || b.rating - a.rating);
     if (filters.sort === "fastest") sorted.sort((a, b) => a.deliveryHours - b.deliveryHours || Number(b.urgentAvailable) - Number(a.urgentAvailable));
     return sorted;
@@ -451,8 +458,11 @@ export function BrowseExplorer({
                 <button type="button" onClick={resetAll} className={buttonClass("primary")}>
                   Reset filters
                 </button>
-                <Link href="/categories" className={buttonClass("outline")}>
-                  Browse categories
+                <Link
+                  href={filters.q.trim() ? `/recommend?name=${encodeURIComponent(filters.q.trim())}` : "/recommend"}
+                  className={buttonClass("outline")}
+                >
+                  Recommend a star
                 </Link>
               </div>
             </CatalogueEmptyState>

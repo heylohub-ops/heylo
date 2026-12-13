@@ -18,7 +18,7 @@ import { publicFileUrl } from "@/lib/supabase/storage";
 /** Cache tag for everything on the public site that shows creator data. */
 export const TALENTS_TAG = "talents";
 
-const PLACEHOLDER_AVATAR = "https://i.pravatar.cc/600?img=5";
+const PLACEHOLDER_AVATAR = "";
 const KNOWN_CATEGORIES = new Set<string>(categoryList.map((category) => category.slug));
 
 type ServiceRow = {
@@ -75,12 +75,13 @@ function sortedServices(row: TalentRow): ServiceRow[] {
   );
 }
 
-export function toTalent(row: TalentRow): Talent | null {
+export function toTalent(row: TalentRow): Talent {
   const services = sortedServices(row);
-  if (!services.length) return null; // nothing to book yet
   const standard = services.filter((service) => !service.is_urgent);
   const base = standard.length ? standard : services;
-  const cheapest = base.reduce((min, service) => (service.price_pkr < min.price_pkr ? service : min), base[0]);
+  const cheapest = base.length
+    ? base.reduce((min, service) => (service.price_pkr < min.price_pkr ? service : min), base[0])
+    : null;
   const category = primaryCategory(row);
 
   return {
@@ -90,19 +91,22 @@ export function toTalent(row: TalentRow): Talent | null {
     category: category.slug,
     categoryLabel: category.label,
     avatarUrl: publicFileUrl("avatars", row.avatar_path) ?? PLACEHOLDER_AVATAR,
-    price: cheapest.price_pkr,
+    price: cheapest ? cheapest.price_pkr : 0,
     rating: Number(row.rating_avg) || 0,
     reviewCount: row.rating_count,
-    deliveryHours: serviceHours(cheapest),
+    deliveryHours: cheapest ? serviceHours(cheapest) : 72,
     verified: row.is_verified,
-    urgentAvailable: services.some((service) => service.is_urgent),
+    urgentAvailable: services.some(
+      (service) => service.is_urgent || (service.delivery_hours !== null && service.delivery_hours <= 1),
+    ),
+    hasServices: services.length > 0,
   };
 }
 
-/** Approved creators with at least one active service, mapped to the catalogue card shape. */
+/** Approved creators, mapped to the catalogue card shape (bookable creators with services first). */
 export async function getPublicTalents(): Promise<Talent[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("minutes");
   cacheTag(TALENTS_TAG);
 
   if (!isSupabaseConfigured) return [];
@@ -117,7 +121,9 @@ export async function getPublicTalents(): Promise<Talent[]> {
     console.error("getPublicTalents failed", error);
     return [];
   }
-  return ((data ?? []) as unknown as TalentRow[]).map(toTalent).filter((talent): talent is Talent => talent !== null);
+  return ((data ?? []) as unknown as TalentRow[])
+    .map(toTalent)
+    .sort((a, b) => Number(b.hasServices !== false) - Number(a.hasServices !== false));
 }
 
 /** Real creators first, then the demo catalogue (a real slug wins over a demo one). */
@@ -144,7 +150,7 @@ function timeAgo(iso: string): string {
 /** Full public profile for an approved creator, in the same shape as the demo profiles. */
 async function getRealTalentProfile(slug: string): Promise<TalentProfile | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("minutes");
   cacheTag(TALENTS_TAG);
 
   if (!isSupabaseConfigured) return null;
@@ -160,7 +166,6 @@ async function getRealTalentProfile(slug: string): Promise<TalentProfile | null>
 
   const row = data as unknown as TalentRow;
   const talent = toTalent(row);
-  if (!talent) return null;
 
   const [samplesRes, reviewsRes] = await Promise.all([
     supabase
@@ -184,22 +189,25 @@ async function getRealTalentProfile(slug: string): Promise<TalentProfile | null>
   const copy = getCategoryCopy(talent.category);
   const firstName = talent.name.split(/\s+/)[0];
 
-  const services: TalentService[] = sortedServices(row).map((service, index) => ({
-    id: service.id,
-    name: service.title,
-    description:
-      service.description ??
-      (service.is_urgent
-        ? `Need it fast? ${firstName} records and delivers within the hour.`
-        : `A personal video recorded by ${firstName} for one person and one moment.`),
-    price: service.price_pkr,
-    deliveryHours: serviceHours(service),
-    includes: service.is_urgent
-      ? [`Delivered in ${service.delivery_minutes ?? 60} minutes`, "Personalised to your brief"]
-      : ["Personalised to your brief", "Watch and download any time"],
-    popular: index === 0 && !service.is_urgent,
-    isUrgent: service.is_urgent,
-  }));
+  const services: TalentService[] = sortedServices(row).map((service, index) => {
+    const isUrgent = service.is_urgent || (service.delivery_hours !== null && service.delivery_hours <= 1);
+    return {
+      id: service.id,
+      name: service.title,
+      description:
+        service.description ??
+        (isUrgent
+          ? `Need it fast? ${firstName} records and delivers within the hour.`
+          : `A personal video recorded by ${firstName} for one person and one moment.`),
+      price: service.price_pkr,
+      deliveryHours: serviceHours(service),
+      includes: isUrgent
+        ? [`Delivered in ${service.delivery_minutes ?? 60} minutes`, "Personalised to your brief"]
+        : ["Personalised to your brief", "Watch and download any time"],
+      popular: index === 0 && !isUrgent,
+      isUrgent,
+    };
+  });
 
   const samples: TalentSample[] = ((samplesRes.data ?? []) as { id: string; caption: string | null; storage_path: string }[])
     .map((sample) => ({
@@ -259,18 +267,21 @@ export async function getPublicTalentProfile(slug: string): Promise<TalentProfil
 /** Whether a real creator is currently taking requests (paused / away creators can't be booked). */
 export async function getTalentAvailability(slug: string): Promise<{ accepting: boolean }> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("minutes");
   cacheTag(TALENTS_TAG);
 
   if (!isSupabaseConfigured) return { accepting: false };
   const { data } = await createPublicClient()
     .from("talents")
-    .select("accepting_requests, away_until")
+    .select("accepting_requests, away_until, services(id)")
     .eq("slug", slug)
     .eq("status", "approved")
     .maybeSingle();
   if (!data) return { accepting: false };
   const awayUntil = data.away_until ? Date.parse(data.away_until as string) : 0;
+  const hasService = Array.isArray((data as { services?: unknown[] }).services)
+    ? ((data as { services: unknown[] }).services.length > 0)
+    : false;
   // Evaluated at cache time; the RPC re-checks at order time, so a stale "accepting" is safe.
-  return { accepting: Boolean(data.accepting_requests) && !(awayUntil > Date.now()) };
+  return { accepting: Boolean(data.accepting_requests) && hasService && !(awayUntil > Date.now()) };
 }

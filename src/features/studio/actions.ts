@@ -118,21 +118,27 @@ export async function saveService(_prev: FormState, formData: FormData): Promise
   if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
   const { urgent, price, deliveryValue, dailyLimit, active } = parsed.data;
 
-  if (urgent && deliveryValue > 60) return { fieldErrors: { deliveryValue: "Urgent delivery must be 60 minutes or less" }, values };
+  const isInstantFromOneHour = !urgent && deliveryValue === 1;
+  const targetUrgent = urgent || isInstantFromOneHour;
+  const normalizedMinutes = isInstantFromOneHour ? 60 : deliveryValue;
+
+  if (targetUrgent && normalizedMinutes > 60) {
+    return { fieldErrors: { deliveryValue: "Urgent delivery must be 60 minutes or less" }, values };
+  }
 
   const row = {
-    title: urgent ? "Urgent video message" : "Personal video message",
+    title: targetUrgent ? "Urgent video message" : "Personal video message",
     price_pkr: price,
-    is_urgent: urgent,
-    delivery_hours: urgent ? null : deliveryValue,
-    delivery_minutes: urgent ? deliveryValue : null,
+    is_urgent: targetUrgent,
+    delivery_hours: targetUrgent ? null : deliveryValue,
+    delivery_minutes: targetUrgent ? normalizedMinutes : null,
     daily_limit: dailyLimit,
     active,
-    sort_order: urgent ? 1 : 0,
+    sort_order: targetUrgent ? 1 : 0,
   };
 
   const supabase = await createClient();
-  const existing = (await getMyServices(talent.id))[urgent ? "urgent" : "standard"];
+  const existing = (await getMyServices(talent.id))[targetUrgent ? "urgent" : "standard"];
   const { error } = existing
     ? await supabase.from("services").update(row).eq("id", existing.id).eq("talent_id", talent.id)
     : await supabase.from("services").insert({ ...row, talent_id: talent.id, kind: "video" });
@@ -143,7 +149,13 @@ export async function saveService(_prev: FormState, formData: FormData): Promise
 
   revalidatePath("/studio", "layout");
   updateTag(TALENTS_TAG);
-  return { message: urgent ? "Urgent service saved." : "Standard service saved." };
+  return {
+    message: isInstantFromOneHour
+      ? "Created as an instant (1hr) delivery service."
+      : urgent
+        ? "Urgent service saved."
+        : "Standard service saved.",
+  };
 }
 
 /** Availability switch on the overview. Turning it on needs a complete profile. */

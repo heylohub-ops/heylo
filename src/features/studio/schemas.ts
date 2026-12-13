@@ -33,7 +33,14 @@ export const MIN_SERVICE_PRICE_PKR = 270;
 
 export const serviceSchema = z.object({
   urgent: z.enum(["true", "false"]).transform((v) => v === "true"),
-  price: whole("Price", MIN_SERVICE_PRICE_PKR, 10_000_000),
+  price: z.coerce
+    .number({ error: "Enter a number for Price" })
+    .int("Price must be a whole number")
+    .max(10_000_000, "Price must be at most 10000000")
+    .refine(
+      (v) => v === 0 || v >= MIN_SERVICE_PRICE_PKR,
+      `Price must be 0 (Free) or at least PKR ${MIN_SERVICE_PRICE_PKR}`,
+    ),
   // Standard uses hours, urgent uses minutes (matches services_delivery_window_chk).
   deliveryValue: whole("Delivery time", 1, 24 * 14),
   dailyLimit: z

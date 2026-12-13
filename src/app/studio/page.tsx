@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import { Banknote, Clock, Heart, Inbox, Star } from "lucide-react";
 import { greeting } from "@/lib/greeting";
 import { cn, formatPKR } from "@/lib/utils";
+import { MIN_RATING_ORDERS } from "@/features/catalogue/rating";
 import { AvailabilityForm } from "@/features/studio/components/availability-form";
 import { StudioHero } from "@/features/studio/components/studio-hero";
 import { ProfileChecklist } from "@/features/studio/components/checklist";
@@ -84,8 +85,8 @@ export default async function StudioOverviewPage() {
           <StatTile
             label="Rating"
             icon={Star} tone="violet"
-            value={talent.ratingCount ? talent.ratingAvg.toFixed(1) : "–"}
-            note={talent.ratingCount ? `${talent.ratingCount} review${talent.ratingCount === 1 ? "" : "s"}` : "No reviews yet"}
+            value={talent.ratingCount >= MIN_RATING_ORDERS ? talent.ratingAvg.toFixed(1) : "New"}
+            note={talent.ratingCount >= MIN_RATING_ORDERS ? `${talent.ratingCount} reviews` : "Ratings unlock after 5 orders"}
             href="/studio/reviews"
           />
         </StaggerItem>

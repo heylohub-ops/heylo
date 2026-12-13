@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion, useSpring } from "motion/react";
 import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { TalentPortrait } from "@/components/shared/talent-portrait";
 import type { Talent } from "@/data/mock";
-import { cn, formatPKR } from "@/lib/utils";
+import { cn, formatServicePrice } from "@/lib/utils";
 
 const AUTO_ROTATE_MS = 3500;
 const SWIPE_THRESHOLD = 40;
@@ -134,15 +134,13 @@ export function RingCarousel({ talents }: { talents: Talent[] }) {
                         : "scale-95 border border-border/70",
                     )}
                   >
-                    <Image
+                    <TalentPortrait
                       src={talent.avatarUrl}
                       alt=""
-                      fill
                       draggable={false}
                       preload={i === 0}
-                      loading={i === 0 ? "eager" : undefined}
                       sizes="(max-width: 640px) 140px, 220px"
-                      className="pointer-events-none object-cover"
+                      className="pointer-events-none"
                     />
                     <div
                       className={cn(
@@ -175,7 +173,7 @@ export function RingCarousel({ talents }: { talents: Talent[] }) {
           <div className="min-w-0 flex-1 text-center" aria-live="polite" aria-atomic="true">
             <p className="truncate text-sm font-semibold text-fg">{current.name}</p>
             <p className="truncate text-[10px] text-muted">
-              {current.categoryLabel} · {formatPKR(current.price)}
+              {current.categoryLabel} · {formatServicePrice(current.price, current.hasServices !== false)}
             </p>
           </div>
           <button

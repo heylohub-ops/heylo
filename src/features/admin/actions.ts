@@ -3,6 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { TALENTS_TAG } from "@/features/catalogue/queries";
 import { toFieldErrors, type FormState } from "@/features/auth/schemas";
+import { adminRecommendationUpdateSchema } from "@/features/recommendations/schemas";
 import type { BookingStatus } from "@/features/studio/queries";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "./queries";
@@ -429,4 +430,32 @@ export async function adjustWallet(_prev: FormState, formData: FormData): Promis
   revalidatePath("/admin/wallets");
   const balance = (data as { balance_after?: number } | null)?.balance_after;
   return { message: `Wallet updated. New balance: PKR ${Number(balance ?? 0).toLocaleString("en-PK")}.` };
+}
+
+export async function updateRecommendationStatus(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin("/admin/recommendations");
+
+  const parsed = adminRecommendationUpdateSchema.safeParse({
+    recommendationId: text(formData, "recommendationId"),
+    status: text(formData, "status"),
+    adminNotes: text(formData, "adminNotes"),
+  });
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error) };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("creator_recommendations")
+    .update({
+      status: parsed.data.status,
+      admin_notes: parsed.data.adminNotes || null,
+    })
+    .eq("id", parsed.data.recommendationId);
+
+  if (error) {
+    console.error("updateRecommendationStatus failed", error);
+    return { error: "Could not update recommendation." };
+  }
+
+  revalidatePath("/admin/recommendations");
+  return { message: "Saved." };
 }

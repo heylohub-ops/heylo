@@ -4,6 +4,7 @@ import { ExternalLink, Star } from "lucide-react";
 import { ShaderBackdrop } from "@/components/shared/shader-backdrop";
 import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { MIN_RATING_ORDERS } from "@/features/catalogue/rating";
 import type { StudioTalent } from "../queries";
 import { CopyLinkButton } from "./copy-link-button";
 
@@ -38,7 +39,7 @@ export function StudioHero({ talent, eyebrow, greeting }: { talent: StudioTalent
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/80">
             <span className="inline-flex items-center gap-1.5">
               <Star className="size-4 fill-amber-300 text-amber-300" aria-hidden />
-              {talent.ratingCount ? `${talent.ratingAvg.toFixed(1)} · ${talent.ratingCount} review${talent.ratingCount === 1 ? "" : "s"}` : "No reviews yet"}
+              {talent.ratingCount >= MIN_RATING_ORDERS ? `${talent.ratingAvg.toFixed(1)} · ${talent.ratingCount} reviews` : "New on HEYLO"}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="relative flex size-2">
@@ -51,9 +52,12 @@ export function StudioHero({ talent, eyebrow, greeting }: { talent: StudioTalent
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Link href={`/t/${talent.slug}`} className={buttonClass("outline", "h-9 gap-1.5 border-white/30 bg-white/10 px-3 text-xs text-white hover:bg-white/20")}>
+            View public page <ExternalLink className="size-3.5" aria-hidden />
+          </Link>
           <CopyLinkButton path={`/t/${talent.slug}`} />
           <Link href="/studio/profile" className={buttonClass("outline", "h-9 gap-1.5 border-white/30 bg-white/10 px-3 text-xs text-white hover:bg-white/20")}>
-            Edit profile <ExternalLink className="size-3.5" aria-hidden />
+            Edit profile
           </Link>
         </div>
       </div>

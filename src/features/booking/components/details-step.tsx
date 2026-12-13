@@ -3,7 +3,7 @@
 import { Check, Clock, Sparkles, Zap } from "lucide-react";
 import { Field } from "@/components/ui/field";
 import type { TalentService } from "@/data/talent-profile";
-import { cn, formatPKR } from "@/lib/utils";
+import { cn, formatServicePrice } from "@/lib/utils";
 import { OCCASIONS, type BookingDraft } from "../models";
 
 export function DetailsStep({
@@ -80,7 +80,7 @@ export function DetailsStep({
                     </span>
                     <span className="shrink-0 text-right">
                       <span className="block text-sm font-extrabold text-fg tabular-nums">
-                        {formatPKR(service.price)}
+                        {formatServicePrice(service.price)}
                       </span>
                       <span className="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-muted">
                         <Clock className="size-3" aria-hidden />

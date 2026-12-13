@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -21,12 +20,14 @@ import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { Container } from "@/components/shared/container";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { TalentCard } from "@/components/shared/talent-card";
+import { TalentPortrait } from "@/components/shared/talent-portrait";
 import { buttonClass } from "@/components/ui/button";
 import { CategoryIcon, categoryTone } from "@/features/catalogue/components/category-icon";
+import { isNewCreator } from "@/features/catalogue/rating";
 import { getRelatedTalents, talentProfileSlugs, type TalentProfile } from "@/data/talent-profile";
 import { getPublicTalentProfile, getTalentAvailability } from "@/features/catalogue/queries";
 import { FavoriteButton } from "@/features/favorites/components/favorite-button";
-import { cn, formatPKR } from "@/lib/utils";
+import { cn, formatServicePrice } from "@/lib/utils";
 
 type TalentPageProps = { params: Promise<{ slug: string }> };
 
@@ -39,7 +40,8 @@ export async function generateMetadata({ params }: TalentPageProps): Promise<Met
   const profile = await getPublicTalentProfile(slug);
   if (!profile) return { title: "Star not found | HEYLO" };
 
-  const description = `Book ${profile.name} for a personalised video — ${profile.headline.toLowerCase()}. From ${formatPKR(profile.price)} on HEYLO.`;
+  const priceLabel = formatServicePrice(profile.price, profile.services.length > 0);
+  const description = `Book ${profile.name} for a personalised video — ${profile.headline.toLowerCase()}. ${priceLabel} on HEYLO.`;
 
   return {
     title: `${profile.name} — ${profile.categoryLabel} | HEYLO`,
@@ -47,7 +49,7 @@ export async function generateMetadata({ params }: TalentPageProps): Promise<Met
     openGraph: {
       title: `${profile.name} on HEYLO`,
       description,
-      images: [{ url: profile.avatarUrl, width: 600, height: 600, alt: profile.name }],
+      ...(profile.avatarUrl ? { images: [{ url: profile.avatarUrl, width: 600, height: 600, alt: profile.name }] } : {}),
     },
   };
 }
@@ -124,6 +126,7 @@ function ProfileHero({
   tone: { icon: string; soft: string; glow: string };
 }) {
   const category = profile.categoryProfile;
+  const isNew = isNewCreator(profile);
 
   return (
     <section className="relative overflow-hidden border-b border-border/60">
@@ -152,13 +155,11 @@ function ProfileHero({
 
         <div className="mt-6 flex flex-col gap-5 sm:flex-row sm:items-center">
           <div className="relative size-28 shrink-0 overflow-hidden rounded-3xl border-4 border-surface bg-surface-2 shadow-2xl shadow-brand/20 sm:size-36">
-            <Image
+            <TalentPortrait
               src={profile.avatarUrl}
               alt={profile.name}
-              fill
               priority
               sizes="(max-width: 640px) 112px, 144px"
-              className="object-cover"
             />
           </div>
 
@@ -199,11 +200,17 @@ function ProfileHero({
             <p className="mt-2 max-w-2xl text-base font-medium text-fg/80">{profile.headline}</p>
 
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted">
-              <span className="inline-flex items-center gap-1.5">
-                <Star className="size-4 fill-gold text-gold" aria-hidden />
-                <span className="font-semibold text-fg">{profile.rating.toFixed(1)}</span>
-                <span>({profile.reviewCount} reviews)</span>
-              </span>
+              {isNew ? (
+                <span className="inline-flex items-center rounded-full border border-brand/30 bg-brand-soft/60 px-2.5 py-0.5 text-xs font-semibold text-brand">
+                  New on HEYLO
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5">
+                  <Star className="size-4 fill-gold text-gold" aria-hidden />
+                  <span className="font-semibold text-fg">{profile.rating.toFixed(1)}</span>
+                  <span>({profile.reviewCount} reviews)</span>
+                </span>
+              )}
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="size-4" aria-hidden />
                 Delivers in {profile.deliveryHours}h
@@ -217,12 +224,17 @@ function ProfileHero({
         </div>
 
         <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <ProfileStat icon={Star} label="Rating" value={profile.rating.toFixed(1)} hint="Verified reviews" />
+          <ProfileStat
+            icon={Star}
+            label="Rating"
+            value={isNew ? "New" : profile.rating.toFixed(1)}
+            hint={isNew ? "Under 5 orders" : "Verified reviews"}
+          />
           <ProfileStat
             icon={Video}
-            label="Videos made"
-            value={profile.ordersCompleted.toLocaleString("en-PK")}
-            hint="Completed requests"
+            label="Requests Fulfilled"
+            value={isNew ? "New" : profile.ordersCompleted.toLocaleString("en-PK")}
+            hint={isNew ? "Just joined HEYLO" : "Completed requests"}
           />
           <ProfileStat icon={Clock} label="Replies in" value={`${profile.responseHours}h`} hint="Typical response" />
           <ProfileStat
@@ -264,6 +276,7 @@ function ProfileStat({
 function unavailableReason(profile: TalentProfile, bookable: boolean): string | null {
   if (bookable) return null;
   if (profile.demo) return "Demo star · not bookable";
+  if (profile.services.length === 0) return "Pricing coming soon";
   return "Not taking requests right now";
 }
 
@@ -287,14 +300,16 @@ function MobileBookBar({ profile, bookable }: { profile: TalentProfile; bookable
       <Container className="flex items-center justify-between gap-3 py-3">
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Starting at</p>
-          <p className="text-lg font-extrabold tracking-tight text-fg">{formatPKR(profile.price)}</p>
+          <p className="text-lg font-extrabold tracking-tight text-fg">
+            {formatServicePrice(profile.price, profile.services.length > 0)}
+          </p>
           <p className="text-[11px] text-muted">Delivered in {profile.deliveryHours}h</p>
         </div>
         {reason ? (
           <UnavailableBadge label={reason} className="shrink-0 text-xs" />
         ) : (
           <Link href={`/book/${profile.slug}`} className={buttonClass("primary", "shrink-0")}>
-            Book a video
+            Get your moment
             <ArrowRight className="size-4" aria-hidden />
           </Link>
         )}
@@ -302,6 +317,14 @@ function MobileBookBar({ profile, bookable }: { profile: TalentProfile; bookable
     </div>
   );
 }
+
+const BEST_FOR_PILLS = [
+  "border-violet-500/40 bg-gradient-to-r from-violet-500/15 via-fuchsia-500/15 to-purple-500/10 text-violet-700 shadow-sm shadow-violet-500/10 dark:border-violet-400/40 dark:from-violet-500/20 dark:to-fuchsia-500/20 dark:text-violet-200",
+  "border-rose-500/40 bg-gradient-to-r from-rose-500/15 via-pink-500/15 to-orange-500/10 text-rose-700 shadow-sm shadow-rose-500/10 dark:border-rose-400/40 dark:from-rose-500/20 dark:to-pink-500/20 dark:text-rose-200",
+  "border-amber-500/45 bg-gradient-to-r from-amber-500/18 via-orange-500/15 to-yellow-500/10 text-amber-800 shadow-sm shadow-amber-500/10 dark:border-amber-400/40 dark:from-amber-500/20 dark:to-orange-500/20 dark:text-amber-200",
+  "border-sky-500/40 bg-gradient-to-r from-sky-500/15 via-blue-500/15 to-indigo-500/10 text-sky-700 shadow-sm shadow-sky-500/10 dark:border-sky-400/40 dark:from-sky-500/20 dark:to-blue-500/20 dark:text-sky-200",
+  "border-emerald-500/40 bg-gradient-to-r from-emerald-500/15 via-teal-500/15 to-cyan-500/10 text-emerald-700 shadow-sm shadow-emerald-500/10 dark:border-emerald-400/40 dark:from-emerald-500/20 dark:to-teal-500/20 dark:text-emerald-200",
+] as const;
 
 function AboutSection({ profile }: { profile: TalentProfile }) {
   return (
@@ -312,14 +335,17 @@ function AboutSection({ profile }: { profile: TalentProfile }) {
       <p className="mt-3 text-sm leading-relaxed text-muted sm:text-base">{profile.bio}</p>
 
       <div className="mt-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Best for</p>
-        <ul className="mt-2 flex flex-wrap gap-2">
-          {profile.categoryProfile.occasions.map((occasion) => (
+        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-fg/70">Best for</p>
+        <ul className="mt-2.5 flex flex-wrap gap-2.5">
+          {profile.categoryProfile.occasions.map((occasion, i) => (
             <li
               key={occasion}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-muted"
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-transform hover:-translate-y-0.5",
+                BEST_FOR_PILLS[i % BEST_FOR_PILLS.length],
+              )}
             >
-              <Sparkles className="size-3 text-brand" aria-hidden />
+              <Sparkles className="size-3.5 shrink-0" aria-hidden />
               {occasion}
             </li>
           ))}
@@ -337,71 +363,77 @@ function ServicesSection({ profile, bookable }: { profile: TalentProfile; bookab
         subtitle="Pick the format that fits your moment. Every option is recorded personally."
       />
 
-      <ul className="grid gap-4">
-        {profile.services.map((service) => (
-          <li
-            key={service.id}
-            className={cn(
-              "relative overflow-hidden rounded-2xl p-5",
-              service.isUrgent
-                ? "instant-card"
-                : cn("border bg-surface", service.popular ? "border-brand/50 ring-1 ring-brand/20" : "border-border"),
-            )}
-          >
-            {service.isUrgent && (
-              <>
-                <Zap className="pointer-events-none absolute -bottom-6 -right-4 size-32 rotate-12 fill-orange-500/10 text-orange-500/15" aria-hidden />
-                <p className="relative mb-3 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-3 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white shadow-md">
-                  <Zap className="instant-bolt size-3.5 fill-current" aria-hidden />
-                  Instant · delivered in a flash
-                </p>
-              </>
-            )}
-            <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-base font-bold text-fg">{service.name}</h3>
-                  {service.popular && (
-                    <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white dark:text-slate-950">
-                      Most booked
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">{service.description}</p>
-                <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted">
-                  {service.includes.map((item) => (
-                    <li key={item} className="inline-flex items-center gap-1">
-                      <Check className="size-3.5 text-brand" aria-hidden />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="shrink-0 sm:text-right">
-                <p className="text-xl font-extrabold tracking-tight text-fg">{formatPKR(service.price)}</p>
-                <p className="mt-0.5 text-xs text-muted">Delivered in {service.deliveryHours}h</p>
-                {bookable ? (
-                  <Link
-                    href={`/book/${profile.slug}?service=${service.id}`}
-                    className={buttonClass(
-                      service.popular || service.isUrgent ? "primary" : "outline",
-                      cn(
-                        "mt-3 w-full sm:w-auto",
-                        service.isUrgent &&
-                          "bg-gradient-to-r from-orange-500 to-rose-500 font-extrabold text-white shadow-lg shadow-orange-500/40 transition hover:scale-105 hover:brightness-110 dark:text-white",
-                      ),
+      {profile.services.length === 0 ? (
+        <div className="rounded-2xl border border-border bg-surface p-5 text-sm text-muted">
+          {profile.firstName} hasn&apos;t published booking packages yet. Check back soon.
+        </div>
+      ) : (
+        <ul className="grid gap-4">
+          {profile.services.map((service) => (
+            <li
+              key={service.id}
+              className={cn(
+                "relative overflow-hidden rounded-2xl p-5",
+                service.isUrgent
+                  ? "instant-card"
+                  : cn("border bg-surface", service.popular ? "border-brand/50 ring-1 ring-brand/20" : "border-border"),
+              )}
+            >
+              {service.isUrgent && (
+                <>
+                  <Zap className="pointer-events-none absolute -bottom-6 -right-4 size-32 rotate-12 fill-orange-500/10 text-orange-500/15" aria-hidden />
+                  <p className="relative mb-3 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-3 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white shadow-md">
+                    <Zap className="instant-bolt size-3.5 fill-current" aria-hidden />
+                    Instant · delivered in a flash
+                  </p>
+                </>
+              )}
+              <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-bold text-fg">{service.name}</h3>
+                    {service.popular && (
+                      <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white dark:text-slate-950">
+                        Most booked
+                      </span>
                     )}
-                  >
-                    Get your moment
-                    <ArrowRight className="size-4" aria-hidden />
-                  </Link>
-                ) : null}
+                  </div>
+                  <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">{service.description}</p>
+                  <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted">
+                    {service.includes.map((item) => (
+                      <li key={item} className="inline-flex items-center gap-1">
+                        <Check className="size-3.5 text-brand" aria-hidden />
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="shrink-0 sm:text-right">
+                  <p className="text-xl font-extrabold tracking-tight text-fg">{formatServicePrice(service.price)}</p>
+                  <p className="mt-0.5 text-xs text-muted">Delivered in {service.deliveryHours}h</p>
+                  {bookable ? (
+                    <Link
+                      href={`/book/${profile.slug}?service=${service.id}`}
+                      className={buttonClass(
+                        service.popular || service.isUrgent ? "primary" : "outline",
+                        cn(
+                          "mt-3 w-full sm:w-auto",
+                          service.isUrgent &&
+                            "bg-gradient-to-r from-orange-500 to-rose-500 font-extrabold text-white shadow-lg shadow-orange-500/40 transition hover:scale-105 hover:brightness-110 dark:text-white",
+                        ),
+                      )}
+                    >
+                      Get your moment
+                      <ArrowRight className="size-4" aria-hidden />
+                    </Link>
+                  ) : null}
+                </div>
               </div>
-            </div>
-          </li>
-        ))}
-      </ul>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -424,7 +456,7 @@ function SamplesSection({ profile }: { profile: TalentProfile }) {
               {sample.videoUrl ? (
                 <video
                   src={sample.videoUrl}
-                  poster={sample.posterUrl}
+                  poster={sample.posterUrl || undefined}
                   controls
                   preload="metadata"
                   playsInline
@@ -432,12 +464,11 @@ function SamplesSection({ profile }: { profile: TalentProfile }) {
                 />
               ) : (
                 <>
-                  <Image
+                  <TalentPortrait
                     src={sample.posterUrl}
                     alt=""
-                    fill
                     sizes="(max-width: 640px) 100vw, 33vw"
-                    className="object-cover transition duration-500 group-hover:scale-105"
+                    className="transition duration-500 group-hover:scale-105"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" aria-hidden />
                 </>
@@ -466,43 +497,62 @@ function SamplesSection({ profile }: { profile: TalentProfile }) {
 }
 
 function ReviewsSection({ profile }: { profile: TalentProfile }) {
+  const isNew = isNewCreator(profile);
   return (
     <section aria-labelledby="reviews-title">
       <SectionHeading
         title={<span id="reviews-title">What fans say</span>}
         subtitle="Every review comes from a completed HEYLO booking."
         action={
-          <div className="inline-flex items-center gap-2 self-start rounded-full border border-border bg-surface px-4 py-2 sm:self-auto">
-            <Star className="size-4 fill-gold text-gold" aria-hidden />
-            <p className="text-sm text-muted">
-              <span className="font-bold text-fg">{profile.rating.toFixed(1)}</span> from{" "}
-              <span className="font-semibold text-fg">{profile.reviewCount}</span> reviews
-            </p>
-          </div>
+          isNew ? (
+            <span className="inline-flex items-center self-start rounded-full border border-brand/30 bg-brand-soft px-3.5 py-1.5 text-xs font-semibold text-brand sm:self-auto">
+              New creator
+            </span>
+          ) : (
+            <div className="inline-flex items-center gap-2 self-start rounded-full border border-border bg-surface px-4 py-2 sm:self-auto">
+              <Star className="size-4 fill-gold text-gold" aria-hidden />
+              <p className="text-sm text-muted">
+                <span className="font-bold text-fg">{profile.rating.toFixed(1)}</span> from{" "}
+                <span className="font-semibold text-fg">{profile.reviewCount}</span> reviews
+              </p>
+            </div>
+          )
         }
       />
 
       <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <div className="rounded-2xl border border-border bg-surface p-5">
-          <p className="text-4xl font-extrabold tracking-tight text-fg">{profile.rating.toFixed(1)}</p>
-          <Stars rating={Math.round(profile.rating)} className="mt-1" />
-          <p className="mt-1 text-xs text-muted">{profile.reviewCount} verified reviews</p>
+        {isNew ? (
+          <div className="rounded-2xl border border-border bg-surface p-5">
+            <span className="inline-flex items-center rounded-full border border-brand/30 bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand">
+              New
+            </span>
+            <p className="mt-3 text-sm font-semibold text-fg">No public rating yet</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              Ratings unlock after a creator completes 5 orders on HEYLO.
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-border bg-surface p-5">
+            <p className="text-4xl font-extrabold tracking-tight text-fg">{profile.rating.toFixed(1)}</p>
+            <Stars rating={Math.round(profile.rating)} className="mt-1" />
+            <p className="mt-1 text-xs text-muted">{profile.reviewCount} verified reviews</p>
 
-          <ul className="mt-4 space-y-2">
-            {profile.ratingBreakdown.map((bucket) => {
-              const pct = profile.reviewCount ? Math.round((bucket.count / profile.reviewCount) * 100) : 0;
-              return (
-                <li key={bucket.stars} className="flex items-center gap-2 text-[11px] text-muted">
-                  <span className="w-6 tabular-nums">{bucket.stars}★</span>
-                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
-                    <span className="block h-full rounded-full bg-gold" style={{ width: `${pct}%` }} />
-                  </span>
-                  <span className="w-8 text-right tabular-nums">{bucket.count}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+            <ul className="mt-4 space-y-2">
+              {profile.ratingBreakdown.map((bucket) => {
+                const pct = profile.reviewCount ? Math.round((bucket.count / profile.reviewCount) * 100) : 0;
+                return (
+                  <li key={bucket.stars} className="flex items-center gap-2 text-[11px] text-muted">
+                    <span className="w-6 tabular-nums">{bucket.stars}★</span>
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
+                      <span className="block h-full rounded-full bg-gold" style={{ width: `${pct}%` }} />
+                    </span>
+                    <span className="w-8 text-right tabular-nums">{bucket.count}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
 
         {profile.reviewList.length === 0 && (
           <p className="rounded-2xl border border-dashed border-border bg-surface p-5 text-sm text-muted">
@@ -543,7 +593,9 @@ function BookingCard({ profile, bookable }: { profile: TalentProfile; bookable: 
     <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-xl shadow-brand/5">
       <div className="border-b border-border bg-surface-2/50 p-5">
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Starting at</p>
-        <p className="mt-1 text-3xl font-extrabold tracking-tight text-fg">{formatPKR(profile.price)}</p>
+        <p className="mt-1 text-3xl font-extrabold tracking-tight text-fg">
+          {formatServicePrice(profile.price, profile.services.length > 0)}
+        </p>
         <p className="mt-1 text-sm text-muted">
           Personal video · delivered in {profile.deliveryHours}h
         </p>
@@ -556,7 +608,9 @@ function BookingCard({ profile, bookable }: { profile: TalentProfile; bookable: 
             <p className="mt-2 text-xs leading-relaxed text-muted">
               {profile.demo
                 ? "This profile is part of our demo catalogue. Browse real HEYLO creators to place an order."
-                : `${profile.firstName} has paused new requests. Check back soon.`}
+                : profile.services.length === 0
+                  ? `${profile.firstName} hasn't set up booking prices yet. Check back soon.`
+                  : `${profile.firstName} has paused new requests. Check back soon.`}
             </p>
             {profile.demo && (
               <Link href="/browse" className={buttonClass("outline", "mt-3 w-full")}>
@@ -566,7 +620,7 @@ function BookingCard({ profile, bookable }: { profile: TalentProfile; bookable: 
           </div>
         ) : (
           <Link href={`/book/${profile.slug}`} className={buttonClass("primary", "w-full")}>
-            Book a video
+            Get your moment
             <ArrowRight className="size-4" aria-hidden />
           </Link>
         )}

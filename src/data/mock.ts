@@ -30,6 +30,7 @@ export interface Talent {
   deliveryHours: number;
   verified: boolean;
   urgentAvailable: boolean;
+  hasServices?: boolean;
   /** Placeholder star from the demo catalogue: shown on the site but can't be booked. */
   demo?: boolean;
 }

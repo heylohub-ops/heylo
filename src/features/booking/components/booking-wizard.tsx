@@ -84,9 +84,10 @@ export function BookingWizard({
   const confirmationRef = useRef<HTMLDivElement>(null);
 
   const service = serviceFor(services, draft.serviceId);
+  const isUrgentService = Boolean(service.isUrgent || service.deliveryHours <= 1);
   const totals = useMemo(
-    () => calculateTotals(service.price, appliedPromo?.percentOff ?? null, fees.serviceFeePct),
-    [service.price, appliedPromo, fees.serviceFeePct],
+    () => calculateTotals(service.price, appliedPromo?.percentOff ?? null, fees.serviceFeePct, isUrgentService),
+    [service.price, appliedPromo, fees.serviceFeePct, isUrgentService],
   );
   const shortfall = balance === null ? 0 : Math.max(0, totals.total - balance);
   // Gateways have a minimum, so a tiny shortfall still tops up the minimum.
@@ -513,7 +514,7 @@ export function BookingWizard({
               >
                 refund policy
               </Link>{" "}
-              or email support@heylo.pk.
+              or email support.heylo@gmail.com.
             </p>
           </div>
         </aside>

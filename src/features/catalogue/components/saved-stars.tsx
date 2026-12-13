@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -15,9 +14,11 @@ import {
   Zap,
 } from "lucide-react";
 import { buttonClass, focusRing } from "@/components/ui/button";
+import { TalentPortrait } from "@/components/shared/talent-portrait";
 import type { CategorySlug, Talent } from "@/data/mock";
 import { cn, formatPKR } from "@/lib/utils";
 import { useFavorites } from "@/features/favorites/components/favorites-provider";
+import { isNewCreator } from "../rating";
 import { CatalogueEmptyState, CatalogueStat } from "./catalogue-ui";
 
 type SortKey = "recent" | "price-asc" | "price-desc" | "rating";
@@ -63,7 +64,9 @@ export function SavedStars({ initial }: { initial: Talent[] }) {
     const sorted = [...filtered];
     if (sort === "price-asc") sorted.sort((a, b) => a.price - b.price);
     if (sort === "price-desc") sorted.sort((a, b) => b.price - a.price);
-    if (sort === "rating") sorted.sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount);
+    if (sort === "rating") {
+      sorted.sort((a, b) => Number(isNewCreator(a)) - Number(isNewCreator(b)) || b.rating - a.rating || b.reviewCount - a.reviewCount);
+    }
     return sorted;
   }, [saved, query, category, sort, instantOnly]);
 
@@ -264,12 +267,11 @@ function SavedStarCard({ talent, onRemove }: { talent: Talent; onRemove: (talent
     <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-sm transition duration-300 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-lg hover:shadow-brand/10 motion-reduce:hover:translate-y-0">
       <div className="relative aspect-[4/5] overflow-hidden bg-surface-2">
         <Link href={`/t/${talent.slug}`} className="absolute inset-0 block">
-          <Image
+          <TalentPortrait
             src={talent.avatarUrl}
             alt={talent.name}
-            fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 280px"
-            className="object-cover transition duration-500 group-hover:scale-105"
+            className="transition duration-500 group-hover:scale-105"
           />
           <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/5 to-transparent" aria-hidden />
           {talent.urgentAvailable && (
@@ -279,8 +281,14 @@ function SavedStarCard({ talent, onRemove }: { talent: Talent; onRemove: (talent
             </span>
           )}
           <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur">
-            <Star className="size-3 fill-gold text-gold" aria-hidden />
-            {talent.rating.toFixed(1)} ({talent.reviewCount})
+            {isNewCreator(talent) ? (
+              "New"
+            ) : (
+              <>
+                <Star className="size-3 fill-gold text-gold" aria-hidden />
+                {talent.rating.toFixed(1)} ({talent.reviewCount})
+              </>
+            )}
           </span>
         </Link>
 

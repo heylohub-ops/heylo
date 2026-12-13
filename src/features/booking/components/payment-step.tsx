@@ -244,7 +244,7 @@ export function PaymentStep({
 
       <p className="text-center text-[11px] text-muted">
         <span className="font-semibold text-fg">{formatPKR(totals.total)}</span> will be taken from your wallet
-        {totals.fee > 0 ? `, including a ${formatPKR(totals.fee)} service fee` : ""}.
+        {totals.fee > 0 ? `, including a ${formatPKR(totals.fee)} service tax` : ""}.
       </p>
     </div>
   );

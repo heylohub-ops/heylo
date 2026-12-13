@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -16,6 +15,7 @@ import {
   Star,
 } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
+import { TalentPortrait } from "@/components/shared/talent-portrait";
 import { formatPKR } from "@/lib/utils";
 import { formatISODate, type BookingOrder, type BookingTalent } from "../models";
 
@@ -48,7 +48,7 @@ export function BookingConfirmation({
         <div className="mt-6 rounded-2xl border border-border bg-surface-2/50 p-4 text-left">
           <div className="flex items-center gap-3">
             <div className="relative size-12 shrink-0 overflow-hidden rounded-xl border border-border bg-surface">
-              <Image src={talent.avatarUrl} alt={talent.name} fill sizes="48px" className="object-cover" />
+              <TalentPortrait src={talent.avatarUrl} alt={talent.name} sizes="48px" />
             </div>
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1 truncate text-sm font-bold text-fg">

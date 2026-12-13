@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Mail } from "lucide-react";
 import { Container } from "@/components/shared/container";
 import { Logo } from "@/components/shared/logo";
 
@@ -24,13 +25,8 @@ function InstagramIcon({ className }: IconProps) {
   );
 }
 
-function YoutubeIcon({ className }: IconProps) {
-  return (
-    <svg {...strokeProps} className={className}>
-      <path d="M2.5 17a24 24 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.6 49.6 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24 24 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.6 49.6 0 0 1-16.2 0A2 2 0 0 1 2.5 17" />
-      <path d="m10 15 5-3-5-3z" />
-    </svg>
-  );
+function MailIcon({ className }: IconProps) {
+  return <Mail className={className} aria-hidden />;
 }
 
 function TiktokIcon({ className }: IconProps) {
@@ -58,6 +54,7 @@ const columns = [
       { label: "Categories", href: "/categories" },
       { label: "Your favourites", href: "/account/favourites" },
       { label: "Instant videos", href: "/browse?instant=1" },
+      { label: "Recommend a star", href: "/recommend" },
     ],
   },
   {
@@ -80,10 +77,10 @@ const columns = [
 ];
 
 const socials = [
-  { label: "HEYLO on Instagram", href: "https://instagram.com", Icon: InstagramIcon },
-  { label: "HEYLO on YouTube", href: "https://youtube.com", Icon: YoutubeIcon },
-  { label: "HEYLO on TikTok", href: "https://tiktok.com", Icon: TiktokIcon },
-  { label: "HEYLO on X", href: "https://x.com", Icon: XIcon },
+  { label: "HEYLO on Instagram", href: "https://www.instagram.com/heylohub?jplx=Z2Vva3Nva2VscWwy", Icon: InstagramIcon, external: true },
+  { label: "HEYLO on TikTok", href: "https://www.tiktok.com/@heylolohub.com?_r=1", Icon: TiktokIcon, external: true },
+  { label: "HEYLO on X", href: "https://x.com/heylohub", Icon: XIcon, external: true },
+  { label: "Email HEYLO support (support.heylo@gmail.com)", href: "mailto:support.heylo@gmail.com", Icon: MailIcon, external: false },
 ];
 
 const focusRing =
@@ -122,13 +119,13 @@ export function Footer() {
         <div className="mt-8 flex flex-col-reverse gap-6 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-muted">© 2026 HEYLO. Made for moments.</p>
           <ul className="flex items-center gap-2">
-            {socials.map(({ label, href, Icon }) => (
+            {socials.map(({ label, href, Icon, external }) => (
               <li key={label}>
                 <a
                   href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                   aria-label={label}
+                  title={label}
                   className={`grid size-9 place-items-center rounded-md border border-border bg-surface text-muted transition hover:border-brand hover:text-brand ${focusRing}`}
                 >
                   <Icon className="size-4" />

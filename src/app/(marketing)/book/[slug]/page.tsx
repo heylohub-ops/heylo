@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -14,13 +13,15 @@ import {
 } from "lucide-react";
 import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { Container } from "@/components/shared/container";
+import { TalentPortrait } from "@/components/shared/talent-portrait";
 import { talentProfileSlugs, type TalentProfile } from "@/data/talent-profile";
 import { getPublicTalentProfile, getTalentAvailability } from "@/features/catalogue/queries";
 import { BookingWizard } from "@/features/booking/components/booking-wizard";
+import { isNewCreator } from "@/features/catalogue/rating";
 import type { BookingTalent } from "@/features/booking/models";
 import { getMyWalletBalance, getWalletFees } from "@/features/wallet/queries";
 import { buttonClass } from "@/components/ui/button";
-import { formatPKR } from "@/lib/utils";
+import { formatServicePrice } from "@/lib/utils";
 
 type BookPageProps = { params: Promise<{ slug: string }> };
 
@@ -131,13 +132,11 @@ export default async function BookPage({ params }: BookPageProps) {
 
             <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface/90 p-3.5 shadow-sm backdrop-blur">
               <div className="relative size-16 shrink-0 overflow-hidden rounded-xl border border-border bg-surface-2">
-                <Image
+                <TalentPortrait
                   src={profile.avatarUrl}
                   alt={profile.name}
-                  fill
                   priority
                   sizes="64px"
-                  className="object-cover"
                 />
               </div>
               <div className="min-w-0">
@@ -149,14 +148,22 @@ export default async function BookPage({ params }: BookPageProps) {
                 </p>
                 <p className="truncate text-xs text-muted">{profile.categoryLabel}</p>
                 <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted">
-                  <Star className="size-3 fill-gold text-gold" aria-hidden />
-                  <span className="font-semibold text-fg">{profile.rating.toFixed(1)}</span>
-                  <span>({profile.reviewCount} reviews)</span>
+                  {isNewCreator(profile) ? (
+                    <span className="inline-flex items-center rounded-full border border-brand/30 bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-brand">
+                      New
+                    </span>
+                  ) : (
+                    <>
+                      <Star className="size-3 fill-gold text-gold" aria-hidden />
+                      <span className="font-semibold text-fg">{profile.rating.toFixed(1)}</span>
+                      <span>({profile.reviewCount} reviews)</span>
+                    </>
+                  )}
                 </p>
               </div>
               <div className="ml-2 shrink-0 border-l border-border pl-3 text-right">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">From</p>
-                <p className="text-sm font-extrabold text-fg tabular-nums">{formatPKR(profile.price)}</p>
+                <p className="text-sm font-extrabold text-fg tabular-nums">{formatServicePrice(profile.price)}</p>
               </div>
             </div>
           </div>

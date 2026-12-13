@@ -5,10 +5,10 @@ import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { Container } from "@/components/shared/container";
 import { SearchForm } from "@/components/shared/search-form";
 import { buttonClass } from "@/components/ui/button";
-import { catalogueStats, categoryProfiles, getCategoryStats } from "@/data/catalogue";
-import { talents } from "@/data/mock";
+import { categoryProfiles } from "@/data/catalogue";
 import { CategoriesExplorer } from "@/features/catalogue/components/categories-explorer";
 import { CatalogueStat } from "@/features/catalogue/components/catalogue-ui";
+import { getCatalogueTalents } from "@/features/catalogue/queries";
 
 export const metadata: Metadata = {
   title: "Categories | HEYLO",
@@ -16,11 +16,28 @@ export const metadata: Metadata = {
     "Browse actors, creators, singers, cricketers, comedians, sports stars and hosts for a personalised video message.",
 };
 
-export default function CategoriesPage() {
-  const categoryItems = categoryProfiles.map((profile) => ({
-    profile,
-    stats: getCategoryStats(profile.slug),
-  }));
+export default async function CategoriesPage() {
+  const talents = await getCatalogueTalents();
+  const categoryItems = categoryProfiles.map((profile) => {
+    const list = talents.filter((t) => t.category === profile.slug);
+    const priced = list.filter((t) => t.hasServices !== false);
+    const totalReviews = list.reduce((sum, t) => sum + t.reviewCount, 0);
+    const avgRating = totalReviews
+      ? Number((list.reduce((sum, t) => sum + t.rating * t.reviewCount, 0) / totalReviews).toFixed(1))
+      : list.length
+        ? Number((list.reduce((sum, t) => sum + t.rating, 0) / list.length).toFixed(1))
+        : 0;
+    return {
+      profile,
+      stats: {
+        stars: list.length,
+        fromPrice: priced.length ? Math.min(...priced.map((t) => t.price)) : 0,
+        avgRating,
+        instant: list.filter((t) => t.urgentAvailable).length,
+      },
+    };
+  });
+  const totalInstant = talents.filter((t) => t.urgentAvailable).length;
 
   return (
     <>
@@ -61,9 +78,9 @@ export default function CategoriesPage() {
 
             <div>
               <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-                <CatalogueStat label="Categories" value={catalogueStats.categories} hint="To explore" />
-                <CatalogueStat label="Stars" value={catalogueStats.stars} hint="Verified profiles" />
-                <CatalogueStat label="Instant" value={catalogueStats.instant} hint="1hr ready" />
+                <CatalogueStat label="Categories" value={categoryProfiles.length} hint="To explore" />
+                <CatalogueStat label="Stars" value={talents.length} hint="Verified profiles" />
+                <CatalogueStat label="Instant" value={totalInstant} hint="1hr ready" />
               </div>
               <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-muted">
                 <BadgeCheck className="size-4 text-brand" aria-hidden />

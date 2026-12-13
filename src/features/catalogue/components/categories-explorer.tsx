@@ -7,6 +7,7 @@ import { focusRing } from "@/components/ui/button";
 import type { CategoryProfile } from "@/data/catalogue";
 import type { CategorySlug, Talent } from "@/data/mock";
 import { cn } from "@/lib/utils";
+import { isNewCreator } from "../rating";
 import { CatalogueEmptyState } from "./catalogue-ui";
 import { CategoryCard } from "./category-card";
 
@@ -41,10 +42,10 @@ export function CategoriesExplorer({
 
   const filteredTalents = useMemo(() => {
     let list = talents.filter((talent) => {
-      if (view === "featured" && !(talent.verified && talent.rating >= 4.8)) return false;
+      if (view === "featured" && (isNewCreator(talent) || !(talent.verified && talent.rating >= 4.8))) return false;
       if (view === "fast" && !(talent.deliveryHours <= 24 || talent.urgentAvailable)) return false;
       if (categoryFilter !== "all" && talent.category !== categoryFilter) return false;
-      if (priceRange === "under-10k" && talent.price >= 10000) return false;
+      if (priceRange === "under-10k" && (talent.hasServices === false || talent.price >= 10000)) return false;
       if (priceRange === "10k-20k" && (talent.price < 10000 || talent.price > 20000)) return false;
       if (priceRange === "over-20k" && talent.price <= 20000) return false;
       if (delivery === "24h" && !(talent.deliveryHours <= 24 || talent.urgentAvailable)) return false;
@@ -56,11 +57,11 @@ export function CategoriesExplorer({
     if (sort === "featured") {
       list.sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount);
     } else if (sort === "price-asc") {
-      list.sort((a, b) => a.price - b.price);
+      list.sort((a, b) => (a.hasServices === false ? Number.MAX_SAFE_INTEGER : a.price) - (b.hasServices === false ? Number.MAX_SAFE_INTEGER : b.price));
     } else if (sort === "price-desc") {
       list.sort((a, b) => b.price - a.price);
     } else if (sort === "rating") {
-      list.sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount);
+      list.sort((a, b) => Number(isNewCreator(a)) - Number(isNewCreator(b)) || b.rating - a.rating || b.reviewCount - a.reviewCount);
     } else if (sort === "fastest") {
       list.sort(
         (a, b) =>
