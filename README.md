@@ -25,7 +25,7 @@ Open http://localhost:3000. The landing page works without Supabase. Login and s
 3. **Env vars:** in Project Settings → API Keys, copy the project URL and the publishable key into `.env.local`.
 4. **Auth URLs:** in Authentication → URL Configuration:
    - Site URL: `http://localhost:3000` (the real domain in production)
-   - Redirect URLs: `http://localhost:3000/auth/callback**` plus the production and Vercel preview equivalents
+   - Redirect URLs: `http://localhost:3000/auth/callback**` plus the production Railway URL
 5. **Google:**
    - In Google Cloud Console → APIs & Services → Credentials, create an *OAuth client ID* (type: Web application).
    - Authorised redirect URI: `https://<your-project-ref>.supabase.co/auth/v1/callback`

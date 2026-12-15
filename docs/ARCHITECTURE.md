@@ -20,7 +20,7 @@ Schema source of truth: [`supabase/migrations/20261128000000_initial_schema.sql`
 | Validation and forms | Zod + React 19 `useActionState` (React Hook Form only for large multi-step forms) | One schema per form, used on both the client and the server action. Forms post to server actions, so they work before JS loads. |
 | Email | Resend (React Email templates) | Simple API with good deliverability. |
 | Payments | `PaymentProvider` interface (gateway TBD: Safepay, JazzCash or easypaisa; Stripe later) | Lets us choose or switch gateways without touching booking logic. |
-| Hosting | Vercel | Native Next.js hosting with preview deploys per PR. |
+| Hosting | Railway | Managed container hosting for the Next.js server. |
 
 ---
 
@@ -260,7 +260,7 @@ sequenceDiagram
     App->>App: assert talent owns X and status in (accepted, in_progress)
     App->>S: createSignedUploadUrl(deliveries/X/<uuid>.mp4)
     App-->>T: signed URL + token
-    T->>S: upload directly (no Vercel body limit)
+    T->>S: upload directly (bypasses Next.js server body limit)
     T->>App: confirm upload
     App->>App: insert deliveries row (is_current), booking -> delivered
     App-->>C: email + Realtime "your video is ready"

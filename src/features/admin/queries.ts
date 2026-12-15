@@ -94,7 +94,7 @@ export async function getTalentCounts(): Promise<Record<TalentStatus, number>> {
   return counts;
 }
 
-/** Supabase returns errors instead of throwing; surface them in the server logs (Vercel → Logs). */
+/** Supabase returns errors instead of throwing; surface them in the server logs (Railway → Logs). */
 function logErrors(where: string, results: Record<string, { error: unknown }>) {
   for (const [name, result] of Object.entries(results)) {
     if (result.error) console.error(`${where}: ${name} query failed`, result.error);
