@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { connection } from "next/server";
-import { requireUser, getCurrentUser } from "@/features/auth/queries";
+import { requireUserId, getAuthUserId, requireUser } from "@/features/auth/queries";
 import { getMyFavoriteTalents } from "@/features/favorites/queries";
 import { getMyOrdersBundle, type OrderSummary } from "@/features/orders/queries";
 import type { BookingStatus } from "@/features/studio/queries";
@@ -19,31 +19,33 @@ const monthKey = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { ye
 /** Delivered videos the customer hasn't confirmed yet. Powers the sidebar badge (deduped per request). */
 export const getReadyToWatchCount = cache(async (): Promise<number> => {
   await connection();
-  const user = await getCurrentUser();
-  if (!user) return 0;
+  const userId = await getAuthUserId();
+  if (!userId) return 0;
   const supabase = await createClient();
   const { count } = await supabase
     .from("bookings")
     .select("id", { count: "exact", head: true })
-    .eq("customer_id", user.id)
+    .eq("customer_id", userId)
     .eq("status", "delivered");
   return count ?? 0;
 });
 
 export async function getAccountOverview() {
   await connection();
-  const user = await requireUser("/account");
+  const userId = await requireUserId("/account");
+  const userPromise = requireUser("/account"); // shares the navbar's cached lookup; runs alongside the queries below
   const supabase = await createClient();
 
-  const [{ placedOrders }, wallet, favourites, profileRes, ticketsRes] = await Promise.all([
+  const [user, { placedOrders }, wallet, favourites, profileRes, ticketsRes] = await Promise.all([
+    userPromise,
     getMyOrdersBundle(),
     getMyWallet(),
     getMyFavoriteTalents(),
-    supabase.from("profiles").select("created_at").eq("id", user.id).maybeSingle(),
+    supabase.from("profiles").select("created_at").eq("id", userId).maybeSingle(),
     supabase
       .from("support_tickets")
       .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .in("status", ["open", "pending"]),
   ]);
 
@@ -111,7 +113,7 @@ type DeliveredRow = {
 /** Every placed order grouped for the Deliveries tab, with playable links for delivered videos. */
 export async function getMyDeliveries() {
   await connection();
-  await requireUser("/account/deliveries");
+  await requireUserId("/account/deliveries");
   const supabase = await createClient();
 
   const { placedOrders } = await getMyOrdersBundle();

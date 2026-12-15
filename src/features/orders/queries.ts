@@ -1,6 +1,6 @@
 import "server-only";
 import { connection } from "next/server";
-import { requireUser } from "@/features/auth/queries";
+import { requireUser, requireUserId } from "@/features/auth/queries";
 import type { BookingStatus } from "@/features/studio/queries";
 import { createClient } from "@/lib/supabase/server";
 import { publicFileUrl } from "@/lib/supabase/storage";
@@ -158,21 +158,18 @@ function mapOrderRows(rows: OrderListRow[]): OrderSummary[] {
 
 export async function getMyOrdersBundle() {
   await connection();
-  const user = await requireUser("/account/orders");
+  const userId = await requireUserId("/account/orders");
   const supabase = await createClient();
 
-  let talentId: string | null = null;
-  if (user.role === "talent") {
-    const { data: talentRow } = await supabase.from("talents").select("id").eq("user_id", user.id).maybeSingle();
-    talentId = (talentRow?.id as string | undefined) ?? null;
-  }
-
-  const [placedRes, creatorRes] = await Promise.all([
-    supabase.from("bookings").select(ORDER_LIST_SELECT).eq("customer_id", user.id).order("created_at", { ascending: false }).limit(150),
-    talentId
-      ? supabase.from("bookings").select(ORDER_LIST_SELECT).eq("talent_id", talentId).order("created_at", { ascending: false }).limit(150)
-      : Promise.resolve({ data: [], error: null }),
+  // The placed-orders and talent lookups start together; only creators need the second query.
+  const [placedRes, talentRes] = await Promise.all([
+    supabase.from("bookings").select(ORDER_LIST_SELECT).eq("customer_id", userId).order("created_at", { ascending: false }).limit(150),
+    supabase.from("talents").select("id").eq("user_id", userId).maybeSingle(),
   ]);
+  const talentId = (talentRes.data?.id as string | undefined) ?? null;
+  const creatorRes = talentId
+    ? await supabase.from("bookings").select(ORDER_LIST_SELECT).eq("talent_id", talentId).order("created_at", { ascending: false }).limit(150)
+    : { data: [], error: null };
 
   if (placedRes.error) {
     console.error("getMyOrdersBundle placed failed", placedRes.error);

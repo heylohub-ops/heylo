@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
-import { getCurrentUser } from "@/features/auth/queries";
+import { getAuthUserId } from "@/features/auth/queries";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createPublicClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
@@ -49,10 +49,10 @@ export async function getWalletFees(): Promise<WalletFees> {
 /** Signed-in user's wallet balance, or null when signed out. Call inside <Suspense>. */
 export async function getMyWalletBalance(): Promise<number | null> {
   await connection();
-  const user = await getCurrentUser();
-  if (!user) return null;
+  const userId = await getAuthUserId();
+  if (!userId) return null;
   const supabase = await createClient();
-  const { data } = await supabase.from("wallets").select("balance_pkr").eq("customer_id", user.id).maybeSingle();
+  const { data } = await supabase.from("wallets").select("balance_pkr").eq("customer_id", userId).maybeSingle();
   return Number(data?.balance_pkr ?? 0);
 }
 
@@ -83,22 +83,22 @@ export async function getMyWallet(): Promise<{
   pendingTopups: WalletTopup[];
 } | null> {
   await connection();
-  const user = await getCurrentUser();
-  if (!user) return null;
+  const userId = await getAuthUserId();
+  if (!userId) return null;
   const supabase = await createClient();
 
   const [wallet, txns, topups] = await Promise.all([
-    supabase.from("wallets").select("balance_pkr").eq("customer_id", user.id).maybeSingle(),
+    supabase.from("wallets").select("balance_pkr").eq("customer_id", userId).maybeSingle(),
     supabase
       .from("wallet_transactions")
       .select("id, type, amount_pkr, balance_after, note, booking_id, created_at, bookings(ref_code)")
-      .eq("customer_id", user.id)
+      .eq("customer_id", userId)
       .order("created_at", { ascending: false })
       .limit(100),
     supabase
       .from("wallet_topups")
       .select("id, credit_pkr, fee_pkr, charged_pkr, provider, status, created_at")
-      .eq("customer_id", user.id)
+      .eq("customer_id", userId)
       .eq("status", "initiated")
       .order("created_at", { ascending: false })
       .limit(5),

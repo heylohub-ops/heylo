@@ -3,7 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { requireUser } from "@/features/auth/queries";
+import { requireUserId } from "@/features/auth/queries";
 import { createClient } from "@/lib/supabase/server";
 import { publicFileUrl } from "@/lib/supabase/storage";
 import { PREVIEW_COOKIE, isPreviewTalentId, previewTalent } from "./preview";
@@ -62,8 +62,7 @@ async function isPreviewMode(): Promise<boolean> {
  */
 export async function requireTalent(next = "/studio"): Promise<StudioTalent> {
   if (await isPreviewMode()) return previewTalent;
-  const user = await requireUser(next);
-  return loadTalent(user.id);
+  return loadTalent(await requireUserId(next));
 }
 
 // De-duplicated per request: the layout gate and the page both ask.

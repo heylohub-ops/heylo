@@ -18,13 +18,29 @@ export type CurrentUser = {
 };
 
 /**
+ * Just the signed-in user's id, or null. Verified locally from the JWT (no network call), so queries that
+ * only need the id can start immediately instead of waiting on the profile lookup in getCurrentUser.
+ */
+export const getAuthUserId = cache(async (): Promise<string | null> => {
+  await connection();
+  if (!isSupabaseConfigured) return null;
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  return data?.claims?.sub ?? null;
+});
+
+/** Like requireUser, but id only: no profile round trip. */
+export async function requireUserId(next: string): Promise<string> {
+  const id = await getAuthUserId();
+  if (!id) redirect(`/login?next=${encodeURIComponent(next)}`);
+  return id;
+}
+
+/**
  * The signed-in user, or null. Reads cookies, so call it inside <Suspense>.
  * React's cache() de-duplicates calls within one request (navbar + page share one lookup).
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  await connection();
-  if (!isSupabaseConfigured) return null;
-
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
