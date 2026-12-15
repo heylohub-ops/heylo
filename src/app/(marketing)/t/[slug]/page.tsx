@@ -153,53 +153,57 @@ function ProfileHero({
           ]}
         />
 
-        <div className="mt-6 flex flex-col gap-5 sm:flex-row sm:items-center">
-          <div className="relative size-28 shrink-0 overflow-hidden rounded-3xl border-4 border-surface bg-surface-2 shadow-2xl shadow-brand/20 sm:size-36">
+        <div className="mt-6 grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 sm:flex sm:items-center sm:gap-5">
+          <div className="relative size-24 shrink-0 overflow-hidden rounded-3xl border-4 border-surface bg-surface-2 shadow-2xl shadow-brand/20 sm:size-36">
             <TalentPortrait
               src={profile.avatarUrl}
               alt={profile.name}
               priority
-              sizes="(max-width: 640px) 112px, 144px"
+              sizes="(max-width: 640px) 96px, 144px"
             />
           </div>
 
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href={`/c/${category.slug}`}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[11px] font-semibold transition hover:border-brand/50",
-                  tone.soft,
-                  tone.icon,
+          <div className="contents sm:block sm:min-w-0">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <Link
+                  href={`/c/${category.slug}`}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[11px] font-semibold transition hover:border-brand/50",
+                    tone.soft,
+                    tone.icon,
+                  )}
+                >
+                  <CategoryIcon name={category.icon} className="size-3.5" />
+                  {profile.categoryLabel}
+                </Link>
+                {profile.urgentAvailable && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-gold/30 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold">
+                    <Zap className="size-3.5" aria-hidden />
+                    1hr delivery
+                  </span>
                 )}
-              >
-                <CategoryIcon name={category.icon} className="size-3.5" />
-                {profile.categoryLabel}
-              </Link>
-              {profile.urgentAvailable && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-gold/30 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold">
-                  <Zap className="size-3.5" aria-hidden />
-                  1hr delivery
-                </span>
-              )}
-              {profile.verified && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-brand/30 bg-brand-soft/50 px-2.5 py-1 text-[11px] font-semibold text-brand">
-                  <BadgeCheck className="size-3.5" aria-hidden />
-                  Verified star
-                </span>
-              )}
+                {profile.verified && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-brand/30 bg-brand-soft/50 px-2.5 py-1 text-[11px] font-semibold text-brand">
+                    <BadgeCheck className="size-3.5" aria-hidden />
+                    Verified star
+                  </span>
+                )}
+              </div>
+
+              <h1 className="mt-1.5 flex flex-wrap items-center gap-1.5 text-2xl font-extrabold tracking-tight text-fg sm:mt-2 sm:gap-2 sm:text-5xl">
+                {profile.name}
+                {profile.verified && (
+                  <BadgeCheck className="size-5 shrink-0 text-brand sm:size-8" aria-label="Verified" />
+                )}
+              </h1>
+
+              <p className="mt-1 max-w-2xl text-xs font-medium leading-snug text-fg/80 sm:mt-2 sm:text-base sm:leading-normal">
+                {profile.headline}
+              </p>
             </div>
 
-            <h1 className="mt-2 flex flex-wrap items-center gap-2 text-4xl font-extrabold tracking-tight text-fg sm:text-5xl">
-              {profile.name}
-              {profile.verified && (
-                <BadgeCheck className="size-7 shrink-0 text-brand sm:size-8" aria-label="Verified" />
-              )}
-            </h1>
-
-            <p className="mt-2 max-w-2xl text-base font-medium text-fg/80">{profile.headline}</p>
-
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted">
+            <div className="col-span-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted sm:mt-3 sm:text-sm">
               {isNew ? (
                 <span className="inline-flex items-center rounded-full border border-brand/30 bg-brand-soft/60 px-2.5 py-0.5 text-xs font-semibold text-brand">
                   New on HEYLO
