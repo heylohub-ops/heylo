@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Loader2, Lock, Mail, Wallet } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
+import { legalConfig } from "@/config/legal";
 import type { TalentService } from "@/data/talent-profile";
 import { startTopupAction } from "@/features/wallet/actions";
 import type { WalletFees } from "@/features/wallet/queries";
@@ -514,7 +515,7 @@ export function BookingWizard({
               >
                 refund policy
               </Link>{" "}
-              or email support.heylo@gmail.com.
+              or email {legalConfig.supportEmail}.
             </p>
           </div>
         </aside>

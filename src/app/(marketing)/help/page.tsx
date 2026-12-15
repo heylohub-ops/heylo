@@ -6,6 +6,7 @@ import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { Container } from "@/components/shared/container";
 import { Panel, formatDate } from "@/components/shared/dashboard-ui";
 import { buttonClass } from "@/components/ui/button";
+import { legalConfig } from "@/config/legal";
 import { getCurrentUser } from "@/features/auth/queries";
 import { HelpTicketForm } from "@/features/help/components/help-ticket-form";
 import { createClient } from "@/lib/supabase/server";
@@ -139,9 +140,9 @@ async function HelpContent({ searchParams }: { searchParams: HelpSearchParams })
                         Sign in to message support
                         <ArrowRight className="size-4" aria-hidden />
                       </Link>
-                      <a href="mailto:support.heylo@gmail.com" className={buttonClass("outline", "gap-2")}>
+                      <a href={`mailto:${legalConfig.supportEmail}`} className={buttonClass("outline", "gap-2")}>
                         <Mail className="size-4" aria-hidden />
-                        support.heylo@gmail.com
+                        {legalConfig.supportEmail}
                       </a>
                     </div>
                   </div>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Mail } from "lucide-react";
 import { Container } from "@/components/shared/container";
 import { Logo } from "@/components/shared/logo";
+import { legalConfig } from "@/config/legal";
 
 type IconProps = { className?: string };
 
@@ -80,7 +81,12 @@ const socials = [
   { label: "HEYLO on Instagram", href: "https://www.instagram.com/heylohub?jplx=Z2Vva3Nva2VscWwy", Icon: InstagramIcon, external: true },
   { label: "HEYLO on TikTok", href: "https://www.tiktok.com/@heylolohub.com?_r=1", Icon: TiktokIcon, external: true },
   { label: "HEYLO on X", href: "https://x.com/heylohub", Icon: XIcon, external: true },
-  { label: "Email HEYLO support (support.heylo@gmail.com)", href: "mailto:support.heylo@gmail.com", Icon: MailIcon, external: false },
+  {
+    label: `Email HEYLO support (${legalConfig.supportEmail})`,
+    href: `mailto:${legalConfig.supportEmail}`,
+    Icon: MailIcon,
+    external: false,
+  },
 ];
 
 const focusRing =
