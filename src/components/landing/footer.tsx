@@ -61,7 +61,7 @@ const columns = [
   {
     title: "HEYLO",
     links: [
-      { label: "How it works", href: "/#how-it-works" },
+      { label: "How it works", href: "/how-it-works" },
       { label: "Become a star", href: "/join" },
       { label: "For business", href: "/business" },
     ],

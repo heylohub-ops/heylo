@@ -69,7 +69,7 @@ export default async function CategoriesPage() {
                 <Link href="/account/favourites" className={buttonClass("outline", "h-9 text-xs")}>
                   View your favourites
                 </Link>
-                <Link href="/#how-it-works" className={buttonClass("primary", "h-9 text-xs")}>
+                <Link href="/how-it-works" className={buttonClass("primary", "h-9 text-xs")}>
                   How HEYLO works
                   <ArrowRight className="size-3.5" aria-hidden />
                 </Link>
@@ -125,7 +125,7 @@ export default async function CategoriesPage() {
                   <ArrowRight className="size-4" aria-hidden />
                 </Link>
                 <Link
-                  href="/#how-it-works"
+                  href="/how-it-works"
                   className="inline-flex h-10 items-center rounded-md border border-white/30 px-4 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand dark:border-slate-950/20 dark:text-slate-950 dark:focus-visible:ring-slate-950"
                 >
                   See how it works

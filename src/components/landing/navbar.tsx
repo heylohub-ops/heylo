@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ArrowUpRight, Heart, Menu, Search, X } from "lucide-react";
 import { Container } from "@/components/shared/container";
 import { Logo } from "@/components/shared/logo";
@@ -12,6 +13,71 @@ import { cn } from "@/lib/utils";
 
 const focusRing =
   "outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg";
+
+function isNavActive(pathname: string | null, href: string) {
+  return pathname !== null && (pathname === href || (href !== "/" && pathname.startsWith(`${href}/`)));
+}
+
+function DesktopNavItems({ pathname }: { pathname: string | null }) {
+  return (
+    <ul className="flex items-center gap-5 text-sm text-muted xl:gap-8">
+      {siteConfig.nav.map((item) => {
+        const active = isNavActive(pathname, item.href);
+        return (
+          <li key={item.label}>
+            <Link
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-md transition hover:text-brand",
+                active && "font-semibold text-brand",
+                focusRing,
+              )}
+            >
+              {item.label}
+              {item.label === "For business" && <ArrowUpRight className="size-3.5" aria-hidden />}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function DesktopNavWithPath() {
+  return <DesktopNavItems pathname={usePathname()} />;
+}
+
+function MobileNavItems({ pathname, onNavigate }: { pathname: string | null; onNavigate: () => void }) {
+  return (
+    <ul className="flex flex-col">
+      {siteConfig.nav.map((item) => {
+        const active = isNavActive(pathname, item.href);
+        return (
+          <li key={item.label}>
+            <Link
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              onClick={onNavigate}
+              className={cn(
+                "flex items-center justify-between rounded-md px-2 py-3 text-base text-fg/90 transition hover:bg-surface-2 hover:text-brand",
+                active && "font-semibold text-brand",
+                focusRing,
+              )}
+            >
+              {item.label}
+              <ArrowUpRight className="size-4 text-muted" aria-hidden />
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function MobileNavWithPath({ onNavigate }: { onNavigate: () => void }) {
+  return <MobileNavItems pathname={usePathname()} onNavigate={onNavigate} />;
+}
 
 /**
  * `account` and `mobileAccount` are server-rendered slots (see features/auth/components/account-nav),
@@ -92,19 +158,9 @@ export function Navbar({ account, mobileAccount }: { account?: React.ReactNode; 
             />
 
             <nav aria-label="Main" className="hidden lg:block">
-              <ul className="flex items-center gap-5 text-sm text-muted xl:gap-8">
-                {siteConfig.nav.map((item) => (
-                  <li key={item.label}>
-                    <Link
-                      href={item.href}
-                      className={cn("inline-flex items-center gap-1 rounded-md transition hover:text-brand", focusRing)}
-                    >
-                      {item.label}
-                      {item.label === "For business" && <ArrowUpRight className="size-3.5" aria-hidden />}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <Suspense fallback={<DesktopNavItems pathname={null} />}>
+                <DesktopNavWithPath />
+              </Suspense>
             </nav>
 
             <div className="flex shrink-0 items-center gap-1 sm:gap-2">
@@ -159,23 +215,9 @@ export function Navbar({ account, mobileAccount }: { account?: React.ReactNode; 
       <div id={menuId} ref={panelRef} hidden={!open} className="border-t border-border bg-bg lg:hidden">
         <Container className="py-4">
           <nav aria-label="Mobile">
-            <ul className="flex flex-col">
-              {siteConfig.nav.map((item) => (
-                <li key={item.label}>
-                  <Link
-                    href={item.href}
-                    onClick={() => setOpen(false)}
-                    className={cn(
-                      "flex items-center justify-between rounded-md px-2 py-3 text-base text-fg/90 transition hover:bg-surface-2 hover:text-brand",
-                      focusRing,
-                    )}
-                  >
-                    {item.label}
-                    <ArrowUpRight className="size-4 text-muted" aria-hidden />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <Suspense fallback={<MobileNavItems pathname={null} onNavigate={() => setOpen(false)} />}>
+              <MobileNavWithPath onNavigate={() => setOpen(false)} />
+            </Suspense>
           </nav>
           {/* Close the panel when any link in the server-rendered account slot is clicked. */}
           <div

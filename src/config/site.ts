@@ -7,7 +7,7 @@ export const siteConfig = {
   nav: [
     { label: "Categories", href: "/categories" },
     { label: "Explore stars", href: "/browse" },
-    { label: "How it works", href: "/#how-it-works" },
+    { label: "How it works", href: "/how-it-works" },
     { label: "For business", href: "/business" },
   ],
   paymentMethods: ["Visa", "Mastercard", "Bank transfer"],
