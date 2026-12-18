@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { FieldShell, FormAlert, inputClass } from "@/components/ui/field";
 import { Panel } from "@/components/shared/dashboard-ui";
 import { cn } from "@/lib/utils";
+import { recordPostShare } from "../actions";
 import {
   buildCaption,
   buildProfilePath,
@@ -67,9 +68,11 @@ export function PromoteStudio({ talent, origin }: { talent: PromoteTalent; origi
 
       if (navigator.share && navigator.canShare?.({ files })) {
         await navigator.share({ files, title: `${talent.displayName} on HEYLO`, text: caption });
+        void recordPostShare().catch(() => {});
         return;
       }
       await navigator.clipboard.writeText(caption);
+      void recordPostShare().catch(() => {});
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
       setShareNote("Sharing isn't available in this browser, so the caption was copied. Download the image to post it.");
@@ -139,7 +142,7 @@ export function PromoteStudio({ talent, origin }: { talent: PromoteTalent; origi
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
                 maxLength={80}
-                placeholder="Make their day with a message they'll replay."
+                placeholder="A personal video made just for you."
                 className={inputClass}
               />
             </FieldShell>

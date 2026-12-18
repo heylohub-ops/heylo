@@ -31,6 +31,23 @@ async function uploadImage(userId: string, kind: "avatar" | "cover", file: File)
   return { path };
 }
 
+/** Counts one social post shared from the Promote studio for admin metrics. */
+export async function recordPostShare(): Promise<{ ok: boolean }> {
+  try {
+    const talent = await requireTalent("/studio/promote");
+    if (isPreviewTalentId(talent.id)) return { ok: true };
+    const supabase = await createClient();
+    const { error } = await supabase.rpc("record_talent_post_share");
+    if (error) {
+      console.error("recordPostShare failed", error);
+      return { ok: false };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
+}
+
 export async function updateProfile(_prev: FormState, formData: FormData): Promise<FormState> {
   const talent = await requireTalent("/studio/profile");
   blockPreview(talent.id);
@@ -135,9 +152,16 @@ export async function saveService(_prev: FormState, formData: FormData): Promise
 
   const supabase = await createClient();
   const existing = (await getMyServices(talent.id))[urgent ? "urgent" : "standard"];
-  const { error } = existing
+  let { error } = existing
     ? await supabase.from("services").update(row).eq("id", existing.id).eq("talent_id", talent.id)
     : await supabase.from("services").insert({ ...row, talent_id: talent.id, kind: "video" });
+  // A concurrent save may have created this service first; update it instead.
+  if (error?.code === "23505") {
+    const current = (await getMyServices(talent.id))[urgent ? "urgent" : "standard"];
+    if (current) {
+      ({ error } = await supabase.from("services").update(row).eq("id", current.id).eq("talent_id", talent.id));
+    }
+  }
   if (error) {
     console.error("saveService failed", error);
     return { error: "We couldn't save that. Please try again.", values };

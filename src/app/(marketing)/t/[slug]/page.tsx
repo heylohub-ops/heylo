@@ -27,6 +27,7 @@ import { isNewCreator } from "@/features/catalogue/rating";
 import { getRelatedTalents, talentProfileSlugs, type TalentProfile } from "@/data/talent-profile";
 import { getPublicTalentProfile, getTalentAvailability } from "@/features/catalogue/queries";
 import { FavoriteButton } from "@/features/favorites/components/favorite-button";
+import { ProfileViewTracker } from "@/features/catalogue/components/profile-view-tracker";
 import { cn, formatServicePrice } from "@/lib/utils";
 
 type TalentPageProps = { params: Promise<{ slug: string }> };
@@ -66,6 +67,7 @@ export default async function TalentProfilePage({ params }: TalentPageProps) {
 
   return (
     <>
+      {profile.talentId && !profile.demo && <ProfileViewTracker slug={profile.slug} />}
       <ProfileHero profile={profile} tone={tone} />
 
       <MobileBookBar profile={profile} bookable={bookable} />

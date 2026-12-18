@@ -35,9 +35,10 @@ export function CreatorApplicationCard({ talent: t }: { talent: AdminTalent }) {
           <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
             <Detail label="Category">{t.category ?? "Not set"}</Detail>
             <Detail label="Applied">{formatDate(t.createdAt)}</Detail>
-            <Detail label="Performance">
-              {t.bookingsCount} booking{t.bookingsCount === 1 ? "" : "s"} · {formatPKR(t.earningsPkr)} earned
-            </Detail>
+            <Detail label="Profile views">{t.profileViews.toLocaleString("en-PK")}</Detail>
+            <Detail label="Bookings">{t.bookingsCount.toLocaleString("en-PK")}</Detail>
+            <Detail label="Posts shared">{t.postsShared.toLocaleString("en-PK")}</Detail>
+            <Detail label="Earnings">{formatPKR(t.earningsPkr)}</Detail>
             <Detail label="Account name">{t.fullName ?? "Not set"}</Detail>
             <Detail label="Email">
               {t.email ? (

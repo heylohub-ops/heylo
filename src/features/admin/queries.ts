@@ -116,6 +116,8 @@ export type AdminTalent = {
   acceptingRequests: boolean;
   feePctOverride: number | null;
   bookingsCount: number;
+  profileViews: number;
+  postsShared: number;
   earningsPkr: number;
   socialUrl: string | null;
   category: string | null;
@@ -153,10 +155,13 @@ export async function getTalents(status: TalentStatus | "all"): Promise<AdminTal
     .limit(200);
   if (status !== "all") query = query.eq("status", status);
 
-  const [{ data, error }, bookingsRes] = await Promise.all([
+  const [{ data, error }, bookingsRes, viewsRes, sharesRes] = await Promise.all([
     query,
     supabase.from("bookings").select("talent_id, status, talent_earnings_pkr"),
+    supabase.from("talent_profile_views").select("talent_id"),
+    supabase.from("talent_post_shares").select("talent_id"),
   ]);
+  logErrors("getTalents", { bookingsRes, viewsRes, sharesRes });
   if (error) {
     // Throw rather than showing a misleading "No applications waiting".
     console.error("getTalents failed", error);
@@ -170,6 +175,14 @@ export async function getTalents(status: TalentStatus | "all"): Promise<AdminTal
     if (b.status === "completed") entry.earnings += b.talent_earnings_pkr;
     statsByTalent.set(b.talent_id, entry);
   }
+
+  const countByTalent = (rows: { talent_id: string }[] | null) => {
+    const counts = new Map<string, number>();
+    for (const row of rows ?? []) counts.set(row.talent_id, (counts.get(row.talent_id) ?? 0) + 1);
+    return counts;
+  };
+  const viewsByTalent = countByTalent(viewsRes.data as { talent_id: string }[] | null);
+  const sharesByTalent = countByTalent(sharesRes.data as { talent_id: string }[] | null);
 
   return ((data ?? []) as unknown as TalentRow[]).map((t) => {
     const primary = t.talent_categories.find((c) => c.is_primary) ?? t.talent_categories[0];
@@ -185,6 +198,8 @@ export async function getTalents(status: TalentStatus | "all"): Promise<AdminTal
       acceptingRequests: t.accepting_requests,
       feePctOverride: t.platform_fee_pct_override === null ? null : Number(t.platform_fee_pct_override),
       bookingsCount: stats.bookings,
+      profileViews: viewsByTalent.get(t.id) ?? 0,
+      postsShared: sharesByTalent.get(t.id) ?? 0,
       earningsPkr: stats.earnings,
       socialUrl: t.social_links?.primary ?? null,
       category: primary?.categories?.name ?? null,
