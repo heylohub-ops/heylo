@@ -1,7 +1,12 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { getCategoryProfile } from "@/data/catalogue";
-import { categories as categoryList, talents as demoTalents, type CategorySlug, type Talent } from "@/data/mock";
+import {
+  categoryProfiles,
+  getCategoryProfile,
+  toCategoryProfile,
+  type CategoryProfile,
+} from "@/data/catalogue";
+import { talents as demoTalents, type CategorySlug, type Talent } from "@/data/mock";
 import {
   getCategoryCopy,
   getTalentProfile,
@@ -19,7 +24,32 @@ import { publicFileUrl } from "@/lib/supabase/storage";
 export const TALENTS_TAG = "talents";
 
 const PLACEHOLDER_AVATAR = "";
-const KNOWN_CATEGORIES = new Set<string>(categoryList.map((category) => category.slug));
+
+/** Active public categories from Supabase, merged with curated metadata (falls back to static list). */
+export async function getPublicCategories(): Promise<CategoryProfile[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("categories");
+
+  if (!isSupabaseConfigured) return categoryProfiles;
+  const { data, error } = await createPublicClient()
+    .from("categories")
+    .select("slug, name, description, icon")
+    .eq("active", true)
+    .order("sort_order")
+    .order("name");
+  if (error) {
+    console.error("getPublicCategories failed", error);
+    return categoryProfiles;
+  }
+  const rows = (data ?? []) as { slug: string; name: string; description: string | null; icon: string | null }[];
+  return rows.length ? rows.map(toCategoryProfile) : categoryProfiles;
+}
+
+export async function getPublicCategoryProfile(slug: string): Promise<CategoryProfile | null> {
+  const all = await getPublicCategories();
+  return all.find((c) => c.slug === slug) ?? null;
+}
 
 type ServiceRow = {
   id: string;
@@ -58,7 +88,7 @@ function primaryCategory(row: TalentRow): { slug: CategorySlug; label: string } 
   const links = row.talent_categories ?? [];
   const pick = links.find((link) => link.is_primary && link.categories) ?? links.find((link) => link.categories);
   const slug = pick?.categories?.slug;
-  if (slug && KNOWN_CATEGORIES.has(slug)) {
+  if (slug) {
     return { slug: slug as CategorySlug, label: pick?.categories?.name ?? slug };
   }
   return { slug: "creators", label: pick?.categories?.name ?? "Creators" };
@@ -182,7 +212,10 @@ async function getRealTalentProfile(slug: string): Promise<TalentProfile | null>
       .limit(200),
   ]);
 
-  const categoryProfile = getCategoryProfile(talent.category) ?? getCategoryProfile("creators");
+  const categoryProfile =
+    (await getPublicCategoryProfile(talent.category)) ??
+    getCategoryProfile(talent.category) ??
+    getCategoryProfile("creators");
   if (!categoryProfile) return null;
   const copy = getCategoryCopy(talent.category);
   const firstName = talent.name.split(/\s+/)[0];

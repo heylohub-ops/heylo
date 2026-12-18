@@ -113,18 +113,19 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          Payment is taken at the time you place your order. Depending on what is available at checkout, you may pay by
-          Visa, Mastercard, bank transfer, JazzCash, easypaisa or Raast. The available methods and any fees are shown
-          before you confirm.
+          You fund your HEYLO Wallet upfront through Safepay (supporting cards, Raast and mobile wallets) and pay for
+          orders from your wallet balance. Any Safepay processing fee applies at the time you add funds to your wallet,
+          and all amounts, service fees or taxes are shown before you confirm.
         </p>
         <p>
-          Payments are processed by third-party payment providers. By paying, you authorise the charge and agree to the
-          relevant provider&apos;s terms. We do not store full card numbers. A provider may apply currency conversion,
-          processing or other charges outside our control.
+          Wallet top-ups are processed by Safepay and its partner financial institutions. By topping up, you authorise
+          the charge and agree to the payment provider&apos;s terms. We do not store full card numbers. Wallet credit is
+          non-withdrawable and may only be spent on {legalConfig.productName} orders, except where mandatory law requires
+          otherwise.
         </p>
         <p>
-          An order will not move to the talent until payment is confirmed. If a payment is reversed, blocked or later
-          found to be fraudulent, we may cancel the order and suspend the account.
+          An order will not move to the talent until your wallet payment is confirmed. If a top-up or payment is
+          reversed, blocked or later found to be fraudulent, we may cancel affected orders and suspend the account.
         </p>
       </>
     ),
@@ -158,7 +159,8 @@ const sections: LegalSection[] = [
       <>
         <p>
           You may cancel an order before the talent accepts it. After acceptance, cancellation, late delivery and
-          refunds are handled under our <Link href="/refunds">Refund Policy</Link>, which forms part of these Terms.
+          wallet refunds are handled under our <Link href="/refunds">Refund Policy</Link>, which forms part of these
+          Terms. Eligible refunds return directly to your HEYLO Wallet with no extra gateway processing fee deducted.
         </p>
         <p>
           Nothing in these Terms or the Refund Policy limits any rights you have under mandatory consumer protection

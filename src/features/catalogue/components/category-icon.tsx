@@ -1,23 +1,51 @@
 import {
+  Award,
+  Briefcase,
+  Camera,
+  Clapperboard,
   Drama,
+  Film,
+  Gamepad2,
+  Heart,
+  Landmark,
   Laugh,
   Medal,
   Megaphone,
   Mic,
+  Music,
+  Palette,
   Sparkles,
+  Star,
+  TrendingUp,
   Trophy,
+  Tv,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import type { CategoryIconName, CategoryTone } from "@/data/catalogue";
 
-const icons: Record<CategoryIconName, LucideIcon> = {
+const icons: Record<string, LucideIcon> = {
+  award: Award,
+  briefcase: Briefcase,
+  camera: Camera,
+  clapperboard: Clapperboard,
   drama: Drama,
-  sparkles: Sparkles,
-  mic: Mic,
-  trophy: Trophy,
+  film: Film,
+  "gamepad-2": Gamepad2,
+  heart: Heart,
+  landmark: Landmark,
   laugh: Laugh,
   medal: Medal,
   megaphone: Megaphone,
+  mic: Mic,
+  music: Music,
+  palette: Palette,
+  sparkles: Sparkles,
+  star: Star,
+  "trending-up": TrendingUp,
+  trophy: Trophy,
+  tv: Tv,
+  wallet: Wallet,
 };
 
 export function CategoryIcon({
@@ -27,7 +55,7 @@ export function CategoryIcon({
   name: CategoryIconName;
   className?: string;
 }) {
-  const Icon = icons[name];
+  const Icon = icons[name.toLowerCase()] ?? Sparkles;
   return <Icon className={className} aria-hidden />;
 }
 

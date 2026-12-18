@@ -5,9 +5,8 @@ import { ArrowRight, Sparkles, Zap } from "lucide-react";
 import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { Container } from "@/components/shared/container";
 import { buttonClass } from "@/components/ui/button";
-import { catalogueStats, categoryProfiles } from "@/data/catalogue";
-import { categories, type CategorySlug } from "@/data/mock";
-import { getCatalogueTalents } from "@/features/catalogue/queries";
+import { type CategorySlug } from "@/data/mock";
+import { getCatalogueTalents, getPublicCategories } from "@/features/catalogue/queries";
 import {
   BrowseExplorer,
   type BrowseSort,
@@ -27,7 +26,6 @@ type BrowseSearchParams = Promise<Record<string, string | string[] | undefined>>
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
-const CATEGORY_SLUGS = new Set<string>(categories.map((c) => c.slug));
 const PRICE_BANDS = new Set<PriceBand>(["all", "free", "under-10k", "10k-20k", "over-20k"]);
 const DELIVERY_BANDS = new Set<DeliveryBand>(["all", "24h", "48h"]);
 const RATING_BANDS = new Set<RatingBand>(["all", "4.8", "4.9"]);
@@ -42,7 +40,14 @@ export default function BrowsePage({ searchParams }: { searchParams: BrowseSearc
 }
 
 async function BrowseContent({ searchParams }: { searchParams: BrowseSearchParams }) {
-  const params = await searchParams;
+  const [params, categoryProfiles, talents] = await Promise.all([
+    searchParams,
+    getPublicCategories(),
+    getCatalogueTalents(),
+  ]);
+  const categories = categoryProfiles.map((c) => ({ slug: c.slug, name: c.name }));
+  const categorySlugs = new Set<string>(categories.map((c) => c.slug));
+
   const rawCategory = one(params.category);
   const rawPrice = one(params.price) as PriceBand;
   const rawDelivery = one(params.delivery) as DeliveryBand;
@@ -51,7 +56,7 @@ async function BrowseContent({ searchParams }: { searchParams: BrowseSearchParam
 
   const initial: InitialBrowseFilters = {
     q: one(params.q),
-    category: CATEGORY_SLUGS.has(rawCategory) ? (rawCategory as CategorySlug) : "all",
+    category: categorySlugs.has(rawCategory) ? (rawCategory as CategorySlug) : "all",
     instant: one(params.instant) === "1" || one(params.instant) === "true",
     price: PRICE_BANDS.has(rawPrice) ? rawPrice : "all",
     delivery: DELIVERY_BANDS.has(rawDelivery) ? rawDelivery : "all",
@@ -60,7 +65,6 @@ async function BrowseContent({ searchParams }: { searchParams: BrowseSearchParam
     sort: SORT_KEYS.has(rawSort) ? rawSort : "featured",
   };
 
-  const talents = await getCatalogueTalents();
   const instantCount = talents.filter((t) => t.urgentAvailable).length;
   const activeCategoryName =
     initial.category !== "all" ? categories.find((c) => c.slug === initial.category)?.name : null;
@@ -91,7 +95,7 @@ async function BrowseContent({ searchParams }: { searchParams: BrowseSearchParam
                 ) : (
                   <>
                     <Sparkles className="size-3.5 text-brand" aria-hidden />
-                    {talents.length} stars across {catalogueStats.categories} categories
+                    {talents.length} stars across {categories.length} categories
                   </>
                 )}
               </div>
@@ -164,7 +168,7 @@ async function BrowseContent({ searchParams }: { searchParams: BrowseSearchParam
               See all categories →
             </Link>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {categoryProfiles.map((cat) => (
               <Link
                 key={cat.slug}

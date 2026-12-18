@@ -6,8 +6,8 @@ import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { Container } from "@/components/shared/container";
 import { Panel } from "@/components/shared/dashboard-ui";
 import { buttonClass } from "@/components/ui/button";
-import { categories } from "@/data/mock";
 import { getCurrentUser } from "@/features/auth/queries";
+import { getPublicCategories } from "@/features/catalogue/queries";
 import { RecommendCreatorForm } from "@/features/recommendations/components/recommend-form";
 
 export const metadata: Metadata = {
@@ -28,7 +28,12 @@ export default function RecommendPage({ searchParams }: { searchParams: Recommen
 }
 
 async function RecommendContent({ searchParams }: { searchParams: RecommendSearchParams }) {
-  const [params, user] = await Promise.all([searchParams, getCurrentUser()]);
+  const [params, user, categoryProfiles] = await Promise.all([
+    searchParams,
+    getCurrentUser(),
+    getPublicCategories(),
+  ]);
+  const categories = categoryProfiles.map((c) => ({ slug: c.slug, name: c.name }));
   const initialName = one(params.name);
 
   return (

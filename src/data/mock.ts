@@ -3,14 +3,17 @@
  * Shapes mirror the planned Supabase tables so swapping to real queries is a drop-in.
  */
 
-export type CategorySlug =
+export type KnownCategorySlug =
   | "actors"
   | "creators"
   | "singers"
   | "cricketers"
   | "comedians"
   | "sports"
-  | "hosts";
+  | "hosts"
+  | "financial-gurus";
+
+export type CategorySlug = KnownCategorySlug | (string & {});
 
 export interface Category {
   slug: CategorySlug;
@@ -59,6 +62,7 @@ export const categories: Category[] = [
   { slug: "comedians", name: "Comedians" },
   { slug: "sports", name: "Sports stars" },
   { slug: "hosts", name: "Hosts" },
+  { slug: "financial-gurus", name: "Financial gurus" },
 ];
 
 const avatar = (n: number) => `https://i.pravatar.cc/600?img=${n}`;

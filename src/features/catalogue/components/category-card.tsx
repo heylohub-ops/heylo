@@ -85,7 +85,13 @@ export function CategoryCard({
 
           <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/15 pt-4">
             <p className="text-xs text-white/70">
-              From <span className="font-bold text-white">{formatPKR(stats.fromPrice)}</span>
+              {stats.stars > 0 ? (
+                <>
+                  From <span className="font-bold text-white">{formatPKR(stats.fromPrice)}</span>
+                </>
+              ) : (
+                <span className="font-semibold text-white/85">Creators joining soon</span>
+              )}
             </p>
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
               Explore category

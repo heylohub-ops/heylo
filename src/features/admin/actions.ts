@@ -336,6 +336,7 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
 
   revalidatePath("/admin/categories");
   revalidatePath("/", "layout");
+  updateTag("categories");
   return { message: parsed.data.id ? "Category updated." : "Category created." };
 }
 
@@ -348,6 +349,8 @@ export async function toggleCategoryActive(formData: FormData) {
   const supabase = await createClient();
   await supabase.from("categories").update({ active: nextActive }).eq("id", id);
   revalidatePath("/admin/categories");
+  revalidatePath("/", "layout");
+  updateTag("categories");
 }
 
 export async function updatePlatformSettings(_prev: FormState, formData: FormData): Promise<FormState> {

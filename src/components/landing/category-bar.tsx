@@ -2,14 +2,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Container } from "@/components/shared/container";
-import { categoryProfiles } from "@/data/catalogue";
+import { getPublicCategories } from "@/features/catalogue/queries";
 
 const linkClass =
   "group flex w-fit flex-col items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg";
 const thumbClass =
   "relative size-24 overflow-hidden rounded-full border border-border bg-surface-2 transition group-hover:ring-2 group-hover:ring-brand group-hover:ring-offset-2 group-hover:ring-offset-bg sm:size-28";
 
-export function CategoryBar() {
+export async function CategoryBar() {
+  const categoryProfiles = await getPublicCategories();
   return (
     <section aria-labelledby="category-title" className="py-8 sm:py-10">
       <Container>

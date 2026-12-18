@@ -15,6 +15,7 @@ import {
   reviews as featuredReviews,
   talents,
   type CategorySlug,
+  type KnownCategorySlug,
   type Talent,
 } from "@/data/mock";
 
@@ -76,7 +77,7 @@ type CategoryCopy = {
   languages: string[];
 };
 
-const categoryCopy: Record<CategorySlug, CategoryCopy> = {
+const categoryCopy: Record<KnownCategorySlug, CategoryCopy> = {
   actors: {
     role: "an actor",
     vibe: "big-screen charm, character work and a voice fans already know",
@@ -119,11 +120,17 @@ const categoryCopy: Record<CategorySlug, CategoryCopy> = {
     headline: "Host · Weddings, mehndis & milestones",
     languages: ["Urdu", "English"],
   },
+  "financial-gurus": {
+    role: "a financial guru",
+    vibe: "practical money insights, career advice and sharp perspective",
+    headline: "Financial guru · Investing, startups & career advice",
+    languages: ["Urdu", "English"],
+  },
 };
 
 /** Default headline/languages for a category, used when a creator hasn't written their own. */
 export function getCategoryCopy(category: CategorySlug): { headline: string; languages: string[] } {
-  const copy = categoryCopy[category] ?? categoryCopy.creators;
+  const copy = categoryCopy[category as KnownCategorySlug] ?? categoryCopy.creators;
   return { headline: copy.headline, languages: copy.languages };
 }
 
@@ -274,7 +281,7 @@ function buildRatingBreakdown(talent: Talent): RatingBucket[] {
 }
 
 function buildProfile(talent: Talent, index: number): TalentProfile {
-  const copy = categoryCopy[talent.category];
+  const copy = categoryCopy[talent.category as KnownCategorySlug] ?? categoryCopy.creators;
   const categoryProfile = getCategoryProfile(talent.category);
   if (!categoryProfile) {
     throw new Error(`Missing category profile for ${talent.category}`);

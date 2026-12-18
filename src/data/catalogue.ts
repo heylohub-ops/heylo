@@ -11,14 +11,7 @@ import {
   type Talent,
 } from "@/data/mock";
 
-export type CategoryIconName =
-  | "drama"
-  | "sparkles"
-  | "mic"
-  | "trophy"
-  | "laugh"
-  | "medal"
-  | "megaphone";
+export type CategoryIconName = string;
 
 export type CategoryTone =
   | "blue"
@@ -122,9 +115,53 @@ export const categoryProfiles: CategoryProfile[] = [
     tone: "fuchsia",
     occasions: ["Weddings", "Mehndis", "Milestones"],
   },
+  {
+    slug: "financial-gurus",
+    name: "Financial gurus",
+    tagline: "Smart money moves, tailored to you.",
+    description:
+      "Investors, founders and finance voices who share sharp advice, career pep talks and milestone congratulations.",
+    icon: "trending-up",
+    image: avatar(69),
+    tone: "emerald",
+    occasions: ["Career advice", "Startups", "Milestones"],
+  },
 ];
 
 const bySlug = new Map(categoryProfiles.map((category) => [category.slug, category]));
+
+const DEFAULT_TONES: CategoryTone[] = ["blue", "violet", "emerald", "amber", "sky", "rose", "fuchsia"];
+
+/** Build a public CategoryProfile for any category stored in Supabase, merging curated metadata when present. */
+export function toCategoryProfile(row: {
+  slug: string;
+  name: string;
+  description?: string | null;
+  icon?: string | null;
+}): CategoryProfile {
+  const curated = bySlug.get(row.slug);
+  if (curated) {
+    return {
+      ...curated,
+      name: row.name || curated.name,
+      description: row.description?.trim() || curated.description,
+      icon: row.icon?.trim() || curated.icon,
+    };
+  }
+  const hash = Array.from(row.slug).reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+  return {
+    slug: row.slug,
+    name: row.name,
+    tagline: `Personalised videos from ${row.name.toLowerCase()}.`,
+    description:
+      row.description?.trim() ||
+      `Explore ${row.name.toLowerCase()} on HEYLO for personalised video messages, shout-outs and advice.`,
+    icon: row.icon?.trim() || "sparkles",
+    image: avatar(11 + (hash % 58)),
+    tone: DEFAULT_TONES[hash % DEFAULT_TONES.length],
+    occasions: ["Birthdays", "Advice", "Shoutouts"],
+  };
+}
 
 export function getCategoryProfile(slug: string): CategoryProfile | null {
   return bySlug.get(slug as CategorySlug) ?? null;

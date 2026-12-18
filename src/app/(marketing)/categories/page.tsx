@@ -5,19 +5,18 @@ import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { Container } from "@/components/shared/container";
 import { SearchForm } from "@/components/shared/search-form";
 import { buttonClass } from "@/components/ui/button";
-import { categoryProfiles } from "@/data/catalogue";
 import { CategoriesExplorer } from "@/features/catalogue/components/categories-explorer";
 import { CatalogueStat } from "@/features/catalogue/components/catalogue-ui";
-import { getCatalogueTalents } from "@/features/catalogue/queries";
+import { getCatalogueTalents, getPublicCategories } from "@/features/catalogue/queries";
 
 export const metadata: Metadata = {
   title: "Categories | HEYLO",
   description:
-    "Browse actors, creators, singers, cricketers, comedians, sports stars and hosts for a personalised video message.",
+    "Browse actors, creators, singers, cricketers, comedians, sports stars, hosts and financial gurus for a personalised video message.",
 };
 
 export default async function CategoriesPage() {
-  const talents = await getCatalogueTalents();
+  const [talents, categoryProfiles] = await Promise.all([getCatalogueTalents(), getPublicCategories()]);
   const categoryItems = categoryProfiles.map((profile) => {
     const list = talents.filter((t) => t.category === profile.slug);
     const priced = list.filter((t) => t.hasServices !== false);

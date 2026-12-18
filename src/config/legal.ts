@@ -5,7 +5,7 @@ export const legalConfig = {
   country: "Pakistan",
   supportEmail: "heylohub@gmail.com",
   privacyEmail: "privacy@heylo.pk",
-  lastUpdated: "3 December 2026",
+  lastUpdated: "18 December 2026",
 } as const;
 
 export const legalLinks = [

@@ -7,8 +7,9 @@ insert into public.categories (slug, name, icon, sort_order) values
   ('singers',    'Singers',      'mic',          30),
   ('cricketers', 'Cricketers',   'trophy',       40),
   ('comedians',  'Comedians',    'laugh',        50),
-  ('sports',     'Sports stars', 'medal',        60),
-  ('hosts',      'Hosts',        'tv',           70)
+  ('sports',          'Sports stars',    'medal',       60),
+  ('hosts',           'Hosts',           'tv',          70),
+  ('financial-gurus', 'Financial gurus', 'trending-up', 80)
 on conflict (slug) do update
   set name = excluded.name,
       icon = excluded.icon,

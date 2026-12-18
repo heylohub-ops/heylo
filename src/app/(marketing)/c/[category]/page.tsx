@@ -7,13 +7,13 @@ import { Breadcrumbs } from "@/components/shared/breadcrumbs";
 import { Container } from "@/components/shared/container";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { buttonClass } from "@/components/ui/button";
+import { categoryProfiles, getCategoryStats } from "@/data/catalogue";
 import {
-  catalogueStats,
-  categoryProfiles,
-  getCategoryProfile,
-  getCategoryStats,
-} from "@/data/catalogue";
-import { getCatalogueTalentsForCategory } from "@/features/catalogue/queries";
+  getCatalogueTalents,
+  getCatalogueTalentsForCategory,
+  getPublicCategories,
+  getPublicCategoryProfile,
+} from "@/features/catalogue/queries";
 import { cn, formatPKR } from "@/lib/utils";
 import { CategoryIcon, categoryTone } from "@/features/catalogue/components/category-icon";
 import { CategoryTalentGrid } from "@/features/catalogue/components/category-grid";
@@ -29,7 +29,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
   const { category } = await params;
-  const profile = getCategoryProfile(category);
+  const profile = await getPublicCategoryProfile(category);
   if (!profile) return { title: "Category not found | HEYLO" };
 
   return {
@@ -40,13 +40,17 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
 
 export default async function CategoryPage({ params }: CategoryPageProps) {
   const { category } = await params;
-  const profile = getCategoryProfile(category);
+  const [profile, allCategories, allTalents] = await Promise.all([
+    getPublicCategoryProfile(category),
+    getPublicCategories(),
+    getCatalogueTalents(),
+  ]);
   if (!profile) notFound();
 
   const list = await getCatalogueTalentsForCategory(profile.slug);
   const stats = getCategoryStats(profile.slug, list);
   const tone = categoryTone[profile.tone];
-  const others = categoryProfiles.filter((item) => item.slug !== profile.slug).slice(0, 3);
+  const others = allCategories.filter((item) => item.slug !== profile.slug).slice(0, 3);
 
   return (
     <>
@@ -116,8 +120,10 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" aria-hidden />
                 <div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-3 text-white">
                   <div>
-                    <p className="text-xs font-medium text-white/75">Starting at</p>
-                    <p className="text-xl font-extrabold">{formatPKR(stats.fromPrice)}</p>
+                    <p className="text-xs font-medium text-white/75">{stats.stars > 0 ? "Starting at" : "Status"}</p>
+                    <p className="text-xl font-extrabold">
+                      {stats.stars > 0 ? formatPKR(stats.fromPrice) : "Coming soon"}
+                    </p>
                   </div>
                   <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-semibold backdrop-blur">
                     <Star className="size-3 fill-gold text-gold" aria-hidden />
@@ -130,8 +136,16 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
 
           <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <CatalogueStat label="Stars" value={stats.stars} hint={`In ${profile.name}`} />
-            <CatalogueStat label="From" value={formatPKR(stats.fromPrice)} hint="Per personal video" />
-            <CatalogueStat label="Avg rating" value={stats.avgRating.toFixed(1)} hint="Verified reviews" />
+            <CatalogueStat
+              label="From"
+              value={stats.stars > 0 ? formatPKR(stats.fromPrice) : "—"}
+              hint={stats.stars > 0 ? "Per personal video" : "Creators joining soon"}
+            />
+            <CatalogueStat
+              label="Avg rating"
+              value={stats.stars > 0 ? stats.avgRating.toFixed(1) : "—"}
+              hint="Verified reviews"
+            />
             <CatalogueStat label="Instant" value={stats.instant} hint="1hr delivery" />
           </div>
         </Container>
@@ -146,7 +160,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
             >
               All categories
             </Link>
-            {categoryProfiles.map((item) => {
+            {allCategories.map((item) => {
               const active = item.slug === profile.slug;
               return (
                 <Link
@@ -192,7 +206,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
               <div>
                 <h2 className="text-xl font-extrabold tracking-tight text-fg">Keep exploring</h2>
                 <p className="mt-1 text-sm text-muted">
-                  {catalogueStats.categories} categories and {catalogueStats.stars} stars. There&apos;s more than one way
+                  {allCategories.length} categories and {allTalents.length} stars. There&apos;s more than one way
                   to make their day.
                 </p>
               </div>
@@ -205,7 +219,10 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
             <ul className="mt-5 grid gap-2.5 sm:grid-cols-3">
               {others.map((item) => {
                 const otherTone = categoryTone[item.tone];
-                const otherStats = getCategoryStats(item.slug);
+                const otherStats = getCategoryStats(
+                  item.slug,
+                  allTalents.filter((t) => t.category === item.slug),
+                );
                 return (
                   <li key={item.slug}>
                     <Link
