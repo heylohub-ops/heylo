@@ -10,6 +10,7 @@ import {
   emailOtpSendSchema,
   emailOtpVerifySchema,
   loginSchema,
+  resetPasswordSchema,
   signupSchema,
   talentApplicationSchema,
   toFieldErrors,
@@ -53,70 +54,11 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
   const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
     if (error.code === "email_not_confirmed") {
-      return { error: "Please confirm your email first. Check your inbox for the link we sent.", values };
+      return { error: "Verify your email with the code we sent, then log in.", values };
     }
     if (error.status === 429) return { error: "Too many attempts. Please wait a minute and try again.", values };
     // Same message whether the email exists or not, so the form can't be used to find accounts.
     return { error: "Invalid email or password.", values };
-  }
-
-  await redirectAfterAuth(supabase, safeNext(formData.get("next")), data.user?.id);
-}
-
-export async function sendEmailOtp(_prev: FormState, formData: FormData): Promise<FormState> {
-  const values = { email: text(formData, "email") };
-  const parsed = emailOtpSendSchema.safeParse(values);
-  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
-
-  const next = safeNext(formData.get("next"));
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithOtp({
-    email: parsed.data.email,
-    options: {
-      shouldCreateUser: true,
-      emailRedirectTo: callbackUrl(await getOrigin(), next),
-    },
-  });
-
-  if (error) {
-    console.error("sendEmailOtp failed", error.code, error.message);
-    if (error.status === 429 || error.code === "over_email_send_rate_limit") {
-      return { error: "Please wait a minute before requesting another code.", values };
-    }
-    if (error.code === "otp_disabled" || error.code === "signup_disabled") {
-      return { error: "Email code login is not enabled right now.", values };
-    }
-    return { error: "We couldn't send a login code. Please try again.", values };
-  }
-
-  return {
-    otpSent: true,
-    sentAt: Date.now(),
-    values: { email: parsed.data.email },
-    message: `We sent a login code to ${parsed.data.email}.`,
-  };
-}
-
-export async function verifyEmailOtp(_prev: FormState, formData: FormData): Promise<FormState> {
-  const values = { email: text(formData, "email"), token: text(formData, "token") };
-  const parsed = emailOtpVerifySchema.safeParse(values);
-  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
-
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.verifyOtp({
-    email: parsed.data.email,
-    token: parsed.data.token,
-    type: "email",
-  });
-
-  if (error) {
-    if (error.status === 429) {
-      return { error: "Too many attempts. Please wait a minute and try again.", values };
-    }
-    if (error.code === "otp_expired") {
-      return { error: "That code has expired or was already used. Request a new one.", values };
-    }
-    return { error: "Invalid verification code. Check the digits and try again.", values };
   }
 
   await redirectAfterAuth(supabase, safeNext(formData.get("next")), data.user?.id);
@@ -148,9 +90,162 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
   }
 
   // Email confirmation turned off in Supabase: already signed in.
-  if (data.session) redirect(next);
+  if (data.session) await redirectAfterAuth(supabase, next, data.user?.id);
 
-  return { message: `We sent a confirmation link to ${parsed.data.email}. Open it to finish signing up.` };
+  // Supabase returns empty identities when an already-confirmed email tries to sign up again.
+  if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    return {
+      error: "An account with this email already exists. Try logging in or resetting your password.",
+      values,
+    };
+  }
+
+  // Supabase sent a signup confirmation email containing the OTP code.
+  return {
+    otpSent: true,
+    sentAt: Date.now(),
+    values: { fullName: parsed.data.fullName, email: parsed.data.email },
+    message: `We sent a verification code to ${parsed.data.email}. Enter it to finish creating your account.`,
+  };
+}
+
+export async function verifySignupOtp(_prev: FormState, formData: FormData): Promise<FormState> {
+  const values = { email: text(formData, "email"), token: text(formData, "token") };
+  const parsed = emailOtpVerifySchema.safeParse(values);
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.verifyOtp({
+    email: parsed.data.email,
+    token: parsed.data.token,
+    type: "email",
+  });
+
+  if (error) {
+    if (error.status === 429) {
+      return { error: "Too many attempts. Please wait a minute and try again.", values };
+    }
+    if (error.code === "otp_expired") {
+      return { error: "That code has expired or was already used. Request a new one.", values };
+    }
+    return { error: "Invalid verification code. Check the digits and try again.", values };
+  }
+
+  await redirectAfterAuth(supabase, safeNext(formData.get("next")), data.user?.id);
+}
+
+export async function resendSignupOtp(_prev: FormState, formData: FormData): Promise<FormState> {
+  const values = { email: text(formData, "email") };
+  const parsed = emailOtpSendSchema.safeParse(values);
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
+
+  const next = safeNext(formData.get("next"));
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resend({
+    type: "signup",
+    email: parsed.data.email,
+    options: { emailRedirectTo: callbackUrl(await getOrigin(), next) },
+  });
+
+  if (error) {
+    console.error("resendSignupOtp failed", error.code, error.message);
+    if (error.status === 429 || error.code === "over_email_send_rate_limit") {
+      return { error: "Please wait a minute before requesting another code.", values };
+    }
+    return { error: "We couldn't send a new code. Please try again.", values };
+  }
+
+  return {
+    otpSent: true,
+    sentAt: Date.now(),
+    values: { email: parsed.data.email },
+    message: `We sent a new code to ${parsed.data.email}.`,
+  };
+}
+
+export async function sendPasswordResetOtp(_prev: FormState, formData: FormData): Promise<FormState> {
+  const values = { email: text(formData, "email") };
+  const parsed = emailOtpSendSchema.safeParse(values);
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
+
+  const next = safeNext(formData.get("next"));
+  const resetLanding = next !== "/" ? `/forgot-password?step=reset&next=${encodeURIComponent(next)}` : "/forgot-password?step=reset";
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    redirectTo: callbackUrl(await getOrigin(), resetLanding),
+  });
+
+  if (error) {
+    console.error("sendPasswordResetOtp failed", error.code, error.message);
+    if (error.status === 429 || error.code === "over_email_send_rate_limit") {
+      return { error: "Please wait a minute before requesting another code.", values };
+    }
+    return { error: "We couldn't send a reset code. Please try again.", values };
+  }
+
+  return {
+    otpSent: true,
+    sentAt: Date.now(),
+    values: { email: parsed.data.email },
+    message: `If an account exists for ${parsed.data.email}, we sent a password reset code.`,
+  };
+}
+
+export async function verifyPasswordResetOtp(_prev: FormState, formData: FormData): Promise<FormState> {
+  const values = { email: text(formData, "email"), token: text(formData, "token") };
+  const parsed = emailOtpVerifySchema.safeParse(values);
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({
+    email: parsed.data.email,
+    token: parsed.data.token,
+    type: "recovery",
+  });
+
+  if (error) {
+    if (error.status === 429) {
+      return { error: "Too many attempts. Please wait a minute and try again.", values };
+    }
+    if (error.code === "otp_expired") {
+      return { error: "That code has expired or was already used. Request a new one.", values };
+    }
+    return { error: "Invalid verification code. Check the digits and try again.", values };
+  }
+
+  return {
+    otpVerified: true,
+    values: { email: parsed.data.email },
+    message: "Code verified. Choose a new password below.",
+  };
+}
+
+export async function completePasswordReset(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = resetPasswordSchema.safeParse({
+    password: text(formData, "password"),
+    confirmPassword: text(formData, "confirmPassword"),
+  });
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error) };
+
+  const supabase = await createClient();
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) {
+    return { error: "Your reset session expired. Please request a new code." };
+  }
+
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  if (error) {
+    if (error.code === "same_password") {
+      return { fieldErrors: { password: "Choose a different password from your current one." } };
+    }
+    if (error.code === "weak_password") {
+      return { fieldErrors: { password: "That password is too easy to guess. Try a longer one." } };
+    }
+    return { error: error.message || "Could not update your password. Please try again." };
+  }
+
+  revalidatePath("/", "layout");
+  await redirectAfterAuth(supabase, safeNext(formData.get("next")), userData.user.id);
 }
 
 export async function signInWithGoogle(formData: FormData) {

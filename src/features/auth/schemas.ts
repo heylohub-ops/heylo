@@ -21,6 +21,16 @@ export const emailOtpVerifySchema = z.object({
     .pipe(z.string().regex(/^\d{6,10}$/, "Enter the verification code from your email")),
 });
 
+export const resetPasswordSchema = z
+  .object({
+    password: z.string().min(8, "Use at least 8 characters").max(72, "Use at most 72 characters"),
+    confirmPassword: z.string(),
+  })
+  .refine((v) => v.password === v.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match",
+  });
+
 export const signupSchema = z.object({
   fullName: z.string().trim().min(2, "Enter your name").max(80, "Name is too long"),
   email,
@@ -44,12 +54,16 @@ export type FormState =
       error?: string;
       message?: string;
       otpSent?: boolean;
+      otpVerified?: boolean;
       sentAt?: number;
       fieldErrors?: Record<string, string>;
       /** Echoed back so fields keep their values after React resets the form. Never includes passwords. */
       values?: Record<string, string>;
     }
   | undefined;
+
+/** Server actions used by the shared email-code UI. */
+export type EmailOtpAction = (prev: FormState, formData: FormData) => Promise<FormState>;
 
 /** First error message per field, e.g. { email: "Enter a valid email address" }. */
 export function toFieldErrors(error: z.ZodError): Record<string, string> {

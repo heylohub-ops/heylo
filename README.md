@@ -31,10 +31,19 @@ Open http://localhost:3000. The landing page works without Supabase. Login and s
    - Authorised redirect URI: `https://<your-project-ref>.supabase.co/auth/v1/callback`
    - Paste the client ID and secret into Supabase → Authentication → Providers → Google, and enable it.
    - Fill in the OAuth consent screen (app name HEYLO, logo, support email).
-6. **Confirmation email** (recommended, so links work when opened on another device). In Authentication → Email Templates → Confirm signup, change the link to:
-   ```html
-   <a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">Confirm your email</a>
-   ```
+6. **Email OTP:** in Authentication → Providers → Email, turn **Confirm email** on so signup sends a code. Add `{{ .Token }}` to both email templates in Authentication → Email Templates:
+   - **Confirm signup** (also keep the link so it works when opened on another device):
+     ```html
+     <h2>Confirm your HEYLO email</h2>
+     <p>Your verification code is <strong>{{ .Token }}</strong>.</p>
+     <p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">Confirm email address</a></p>
+     ```
+   - **Magic Link** (used by passwordless login):
+     ```html
+     <h2>Your HEYLO sign-in code</h2>
+     <p>Use this code to log in: <strong>{{ .Token }}</strong>.</p>
+     <p><a href="{{ .ConfirmationURL }}">Sign in</a></p>
+     ```
    Supabase's built-in email sender is rate-limited and meant for testing. Before launch, set up custom SMTP (for example Resend) in Authentication → SMTP Settings.
 
 ## Scripts

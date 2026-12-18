@@ -35,7 +35,7 @@ src/app/
     t/[slug]/                  /t/<talent-slug>   talent profile, services, samples, reviews
     book/[slug]/               /book/<slug>       booking form + checkout (auth required at submit)
   (auth)/
-    login/  signup/            email + password, Google (phone OTP later)
+    login/  signup/            email code or password sign-in, Google; signup verifies email with OTP
     join/                      /join              creator signup (static; signed-in users go to /join/apply)
     join/apply/                /join/apply        creator application -> talents row (pending_review)
     auth/callback/             Google (?code) and email-confirmation (?token_hash) callback route handler
