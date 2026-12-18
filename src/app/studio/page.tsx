@@ -161,6 +161,9 @@ export default async function StudioOverviewPage() {
           <p className="mt-3 text-xs text-muted">The public profile page is coming with the fan booking flow.</p>
           <div className="mt-4 flex flex-wrap gap-2">
             <CopyLinkButton path={`/t/${talent.slug}`} />
+            <Link href="/studio/promote" className={buttonClass("outline", "h-9 w-fit px-3 text-xs")}>
+              Create promo post
+            </Link>
             <Link href="/studio/profile" className={buttonClass("outline", "h-9 w-fit px-3 text-xs")}>
               Edit profile
             </Link>

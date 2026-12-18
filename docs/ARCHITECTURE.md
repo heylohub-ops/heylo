@@ -49,6 +49,7 @@ src/app/
     services/                  prices, delivery windows, urgent tier, availability
     earnings/                  ledger balance + payouts
     profile/                   bio, avatar, samples, categories
+    promote/                   social post generator (image route renders the PNG with the creator's photo)
   admin/                       role: admin
     talents/  users/  bookings/  payments/  payouts/  support/  settings/
   api/

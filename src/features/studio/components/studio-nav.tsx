@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleHelp, Film, Inbox, LayoutDashboard, Star, Tag, UserRound, Wallet } from "lucide-react";
+import { CircleHelp, Film, Inbox, LayoutDashboard, Megaphone, Star, Tag, UserRound, Wallet } from "lucide-react";
 import { DashboardNav, type DashboardNavLink } from "@/components/shared/dashboard-nav";
 
 const LINKS: readonly DashboardNavLink[] = [
@@ -11,6 +11,7 @@ const LINKS: readonly DashboardNavLink[] = [
   { href: "/studio/earnings", label: "Earnings", tone: "emerald", icon: Wallet },
   { href: "/studio/reviews", label: "Reviews", tone: "amber", icon: Star },
   { href: "/studio/profile", label: "Profile", tone: "sky", icon: UserRound },
+  { href: "/studio/promote", label: "Promote", tone: "rose", icon: Megaphone },
   { href: "/studio/help", label: "Help", tone: "violet", icon: CircleHelp },
 ];
 
