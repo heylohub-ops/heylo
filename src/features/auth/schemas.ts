@@ -9,6 +9,18 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Enter your password"),
 });
 
+export const emailOtpSendSchema = z.object({
+  email,
+});
+
+export const emailOtpVerifySchema = z.object({
+  email,
+  token: z
+    .string()
+    .transform((v) => v.replace(/\s+/g, ""))
+    .pipe(z.string().regex(/^\d{6,10}$/, "Enter the verification code from your email")),
+});
+
 export const signupSchema = z.object({
   fullName: z.string().trim().min(2, "Enter your name").max(80, "Name is too long"),
   email,
@@ -31,6 +43,8 @@ export type FormState =
   | {
       error?: string;
       message?: string;
+      otpSent?: boolean;
+      sentAt?: number;
       fieldErrors?: Record<string, string>;
       /** Echoed back so fields keep their values after React resets the form. Never includes passwords. */
       values?: Record<string, string>;

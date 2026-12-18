@@ -6,7 +6,15 @@ import { redirect } from "next/navigation";
 import { PREVIEW_COOKIE } from "@/features/studio/preview";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "./redirect";
-import { loginSchema, signupSchema, talentApplicationSchema, toFieldErrors, type FormState } from "./schemas";
+import {
+  emailOtpSendSchema,
+  emailOtpVerifySchema,
+  loginSchema,
+  signupSchema,
+  talentApplicationSchema,
+  toFieldErrors,
+  type FormState,
+} from "./schemas";
 
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "");
 
@@ -21,13 +29,28 @@ async function getOrigin() {
 
 const callbackUrl = (origin: string, next: string) => `${origin}/auth/callback?next=${encodeURIComponent(next)}`;
 
+async function redirectAfterAuth(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  next: string,
+  knownUserId?: string,
+): Promise<never> {
+  if (next !== "/") redirect(next); // they were headed somewhere specific
+
+  // Default landing: creators and admins go straight to their dashboard.
+  const userId = knownUserId ?? (await supabase.auth.getClaims()).data?.claims?.sub;
+  const { data: profile } = userId
+    ? await supabase.from("profiles").select("role").eq("id", userId).maybeSingle()
+    : { data: null };
+  redirect(profile?.role === "talent" ? "/studio" : profile?.role === "admin" ? "/admin" : "/");
+}
+
 export async function signIn(_prev: FormState, formData: FormData): Promise<FormState> {
   const values = { email: text(formData, "email") };
   const parsed = loginSchema.safeParse({ email: values.email, password: text(formData, "password") });
   if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
     if (error.code === "email_not_confirmed") {
       return { error: "Please confirm your email first. Check your inbox for the link we sent.", values };
@@ -37,15 +60,66 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
     return { error: "Invalid email or password.", values };
   }
 
-  const next = safeNext(formData.get("next"));
-  if (next !== "/") redirect(next); // they were headed somewhere specific
+  await redirectAfterAuth(supabase, safeNext(formData.get("next")), data.user?.id);
+}
 
-  // Default landing: creators and admins go straight to their dashboard.
-  const { data: auth } = await supabase.auth.getClaims();
-  const { data: profile } = auth?.claims?.sub
-    ? await supabase.from("profiles").select("role").eq("id", auth.claims.sub).maybeSingle()
-    : { data: null };
-  redirect(profile?.role === "talent" ? "/studio" : profile?.role === "admin" ? "/admin" : "/");
+export async function sendEmailOtp(_prev: FormState, formData: FormData): Promise<FormState> {
+  const values = { email: text(formData, "email") };
+  const parsed = emailOtpSendSchema.safeParse(values);
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
+
+  const next = safeNext(formData.get("next"));
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithOtp({
+    email: parsed.data.email,
+    options: {
+      shouldCreateUser: true,
+      emailRedirectTo: callbackUrl(await getOrigin(), next),
+    },
+  });
+
+  if (error) {
+    console.error("sendEmailOtp failed", error.code, error.message);
+    if (error.status === 429 || error.code === "over_email_send_rate_limit") {
+      return { error: "Please wait a minute before requesting another code.", values };
+    }
+    if (error.code === "otp_disabled" || error.code === "signup_disabled") {
+      return { error: "Email code login is not enabled right now.", values };
+    }
+    return { error: "We couldn't send a login code. Please try again.", values };
+  }
+
+  return {
+    otpSent: true,
+    sentAt: Date.now(),
+    values: { email: parsed.data.email },
+    message: `We sent a login code to ${parsed.data.email}.`,
+  };
+}
+
+export async function verifyEmailOtp(_prev: FormState, formData: FormData): Promise<FormState> {
+  const values = { email: text(formData, "email"), token: text(formData, "token") };
+  const parsed = emailOtpVerifySchema.safeParse(values);
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.verifyOtp({
+    email: parsed.data.email,
+    token: parsed.data.token,
+    type: "email",
+  });
+
+  if (error) {
+    if (error.status === 429) {
+      return { error: "Too many attempts. Please wait a minute and try again.", values };
+    }
+    if (error.code === "otp_expired") {
+      return { error: "That code has expired or was already used. Request a new one.", values };
+    }
+    return { error: "Invalid verification code. Check the digits and try again.", values };
+  }
+
+  await redirectAfterAuth(supabase, safeNext(formData.get("next")), data.user?.id);
 }
 
 export async function signUp(_prev: FormState, formData: FormData): Promise<FormState> {
