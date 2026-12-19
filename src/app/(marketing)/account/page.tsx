@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Banknote, Clock, Film, Heart, Wallet } from "lucide-react";
+import { Banknote, Clock, Film, Heart } from "lucide-react";
 import { EmptyState, Panel, StatTile } from "@/components/shared/dashboard-ui";
 import { Stagger, StaggerItem } from "@/components/shared/motion-ui";
 import { RequestsBars } from "@/components/shared/overview-charts";
@@ -8,7 +8,6 @@ import { buttonClass } from "@/components/ui/button";
 import { AccountHero } from "@/features/account/components/account-hero";
 import { OrderRow } from "@/features/account/components/order-row";
 import { getAccountOverview } from "@/features/account/queries";
-import { TransactionList } from "@/features/wallet/components/transaction-list";
 import { greeting, todayLabel } from "@/lib/greeting";
 import { formatPKR } from "@/lib/utils";
 
@@ -34,7 +33,7 @@ export default async function AccountOverviewPage() {
         totalOrders={stats.totalOrders}
       />
 
-      <Stagger className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <Stagger className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StaggerItem>
           <StatTile
             label="Ready to watch"
@@ -55,9 +54,6 @@ export default async function AccountOverviewPage() {
             note={stats.onTheWay ? "Being recorded for you" : "No open orders"}
             href="/account/deliveries#on-the-way"
           />
-        </StaggerItem>
-        <StaggerItem>
-          <StatTile label="Wallet balance" icon={Wallet} tone="emerald" value={stats.walletBalance} prefix="PKR " note="Ready to spend" href="/account/wallet" />
         </StaggerItem>
         <StaggerItem>
           <StatTile label="Spent this month" icon={Banknote} tone="sky" value={stats.spentThisMonth} prefix="PKR " note="Paid orders" href="/account/orders" />
@@ -100,48 +96,25 @@ export default async function AccountOverviewPage() {
         )}
       </Panel>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-5">
-        <Panel
-          title="Recent orders"
-          className="lg:col-span-3"
-          action={
-            <Link href="/account/orders" className="text-xs font-semibold text-brand hover:underline">
-              All orders →
-            </Link>
-          }
-        >
-          {data.recentOrders.length === 0 ? (
-            <EmptyState title="No orders yet">Book a personalised video and track it here, from request to delivery.</EmptyState>
-          ) : (
-            <div className="-my-1 divide-y divide-border">
-              {data.recentOrders.map((order) => (
-                <OrderRow key={order.id} order={order} aside={<span className="text-xs text-muted tabular-nums">{formatPKR(order.totalPkr)}</span>} />
-              ))}
-            </div>
-          )}
-        </Panel>
-
-        <Panel
-          title="Wallet"
-          className="lg:col-span-2"
-          action={
-            <Link href="/account/wallet" className="text-xs font-semibold text-brand hover:underline">
-              Open wallet →
-            </Link>
-          }
-        >
-          <p className="text-3xl font-semibold tracking-tight text-fg tabular-nums">{formatPKR(stats.walletBalance)}</p>
-          <p className="mt-1 text-xs text-muted">Pay for orders instantly. Refunds land here too.</p>
-          <Link href="/account/wallet" className={buttonClass("outline", "mt-3 h-9 px-3 text-xs")}>
-            Add money
+      <Panel
+        title="Recent orders"
+        className="mt-6"
+        action={
+          <Link href="/account/orders" className="text-xs font-semibold text-brand hover:underline">
+            All orders →
           </Link>
-          {data.recentTransactions.length > 0 && (
-            <div className="mt-4 border-t border-border pt-2">
-              <TransactionList transactions={data.recentTransactions} />
-            </div>
-          )}
-        </Panel>
-      </div>
+        }
+      >
+        {data.recentOrders.length === 0 ? (
+          <EmptyState title="No orders yet">Book a personalised video and track it here, from request to delivery.</EmptyState>
+        ) : (
+          <div className="-my-1 divide-y divide-border">
+            {data.recentOrders.map((order) => (
+              <OrderRow key={order.id} order={order} aside={<span className="text-xs text-muted tabular-nums">{formatPKR(order.totalPkr)}</span>} />
+            ))}
+          </div>
+        )}
+      </Panel>
 
       <Panel title="Spending, last 6 months" className="mt-6" action={<span className="text-xs text-muted">paid orders, PKR</span>}>
         <RequestsBars points={data.spendByMonth} valueLabel="Spent" valuePrefix="PKR " />

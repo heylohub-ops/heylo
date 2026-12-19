@@ -75,34 +75,21 @@ export const platformSettingsSchema = z.object({
     .number({ error: "Enter a valid service fee %" })
     .min(0, "Minimum is 0%")
     .max(50, "Maximum is 50%"),
-  topupFeePct: z.coerce
-    .number({ error: "Enter a valid processing fee %" })
+  safepayFeePct: z.coerce
+    .number({ error: "Enter a valid Safepay fee %" })
     .min(0, "Minimum is 0%")
     .max(20, "Maximum is 20%"),
-  topupFeeFixedPkr: z.coerce
+  safepayFeeFixedPkr: z.coerce
     .number({ error: "Enter an amount" })
     .int("Use whole rupees")
     .min(0, "Minimum is 0")
     .max(1000, "Maximum is PKR 1,000"),
-  minTopupPkr: z.coerce
-    .number({ error: "Enter an amount" })
-    .int("Use whole rupees")
-    .min(1, "Minimum is PKR 1"),
-  maxTopupPkr: z.coerce
-    .number({ error: "Enter an amount" })
-    .int("Use whole rupees")
-    .min(1, "Minimum is PKR 1"),
-}).refine((v) => v.maxTopupPkr >= v.minTopupPkr, {
-  message: "Must be at least the minimum top-up",
-  path: ["maxTopupPkr"],
+  safepayFeeTaxPct: z.coerce
+    .number({ error: "Enter a valid tax %" })
+    .min(0, "Minimum is 0%")
+    .max(50, "Maximum is 50%"),
 });
 
-export const walletAdjustSchema = z.object({
-  email: z.string().trim().toLowerCase().email("Enter the customer's email"),
-  amountPkr: z.coerce
-    .number({ error: "Enter an amount" })
-    .int("Use whole rupees")
-    .refine((n) => n !== 0, "Use a positive amount to credit, negative to debit")
-    .refine((n) => Math.abs(n) <= 1_000_000, "That amount is too large"),
-  note: z.string().trim().min(3, "Add a reason").max(300, "Keep the reason under 300 characters"),
+export const retryRefundSchema = z.object({
+  bookingId: z.string().uuid("Invalid booking"),
 });

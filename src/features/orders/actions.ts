@@ -4,6 +4,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { TALENTS_TAG } from "@/features/catalogue/queries";
 import { requireUser } from "@/features/auth/queries";
 import { toFieldErrors, type FormState } from "@/features/auth/schemas";
+import { processBookingRefund } from "@/features/booking/checkout";
 import { createClient } from "@/lib/supabase/server";
 import { cancelOrderSchema, disputeOrderSchema, orderHelpSchema, reviewOrderSchema } from "./schemas";
 
@@ -57,10 +58,22 @@ export async function cancelOrderAction(_prev: FormState, formData: FormData): P
   });
   if (error) return { error: error.message || "Could not cancel this order.", values };
 
+  // A paid Safepay booking queues a refund on cancel (amount paid minus Safepay's fee and tax).
+  // Send it now; if Safepay fails, the admin payouts page shows it for a retry.
+  const refund = await processBookingRefund(parsed.data.bookingId);
+
   revalidatePath("/account", "layout");
   revalidatePath("/studio/requests");
   revalidatePath("/admin/bookings");
-  return { message: "Order cancelled." };
+  revalidatePath("/admin/payouts");
+  const nothingToRefund = !refund.ok && refund.error === "No Safepay refund is queued for this booking.";
+  return {
+    message: refund.ok
+      ? `Order cancelled. ${refund.amountPkr ? `A refund of PKR ${refund.amountPkr.toLocaleString("en-PK")} (what you paid minus Safepay's fee and tax) is on its way to your account.` : "No payment was taken."}`
+      : nothingToRefund
+        ? "Order cancelled."
+        : "Order cancelled. Your refund is queued and our team will send it through Safepay.",
+  };
 }
 
 export async function submitOrderReviewAction(_prev: FormState, formData: FormData): Promise<FormState> {

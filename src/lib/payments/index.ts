@@ -9,7 +9,7 @@ const PROVIDERS: Record<string, PaymentProvider> = {
   [safepayProvider.id]: safepayProvider,
 };
 
-/** The gateway used for wallet top-ups. Only Safepay today; add others to PROVIDERS. */
+/** The gateway used for order payments and refunds. Only Safepay today. */
 export function getProvider(id = "safepay"): PaymentProvider {
   const provider = PROVIDERS[id];
   if (!provider) throw new Error(`Unknown payment provider: ${id}`);

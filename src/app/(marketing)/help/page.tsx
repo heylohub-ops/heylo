@@ -38,7 +38,7 @@ const FAQ = [
   },
   {
     q: "How long do fan orders and refunds take?",
-    a: "Creators set their delivery window (24h–96h, or 1hr for urgent requests). If a creator declines, misses the window, or you cancel before acceptance, the order amount goes straight back into your HEYLO Wallet immediately with no extra processing fee deducted.",
+    a: "Creators set their delivery window (24h–96h, or 1hr for urgent requests). You pay directly through Safepay. If a creator declines, misses the window, or you cancel before acceptance, we refund what you paid minus Safepay's fee and tax back through Safepay. HEYLO's service fee is returned with the refund.",
   },
   {
     q: "When can creators withdraw earnings?",

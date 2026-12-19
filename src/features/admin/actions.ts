@@ -3,6 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { TALENTS_TAG } from "@/features/catalogue/queries";
 import { toFieldErrors, type FormState } from "@/features/auth/schemas";
+import { processBookingRefund } from "@/features/booking/checkout";
 import { adminRecommendationUpdateSchema } from "@/features/recommendations/schemas";
 import type { BookingStatus } from "@/features/studio/queries";
 import { createClient } from "@/lib/supabase/server";
@@ -14,8 +15,8 @@ import {
   decisionSchema,
   payoutActionSchema,
   platformSettingsSchema,
+  retryRefundSchema,
   ticketUpdateSchema,
-  walletAdjustSchema,
 } from "./schemas";
 
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "");
@@ -167,6 +168,14 @@ export async function updateBookingStatus(_prev: FormState, formData: FormData):
     const { error } = await supabase.from("bookings").update({ status: "cancelled" }).eq("id", bookingId);
     if (error) return { error: error.message };
     await logNoteIfAny();
+    const refund = await processBookingRefund(bookingId);
+    revalidatePath("/admin", "layout");
+    revalidatePath("/studio", "layout");
+    return {
+      message: refund.ok
+        ? `Booking ${booking.ref_code} cancelled. Safepay refund of PKR ${refund.amountPkr.toLocaleString("en-PK")} sent.`
+        : `Booking ${booking.ref_code} cancelled. ${refund.error === "No Safepay refund is queued for this booking." ? "No paid Safepay charge to refund." : `Refund needs a retry: ${refund.error}`}`,
+    };
   } else if (action === "refund") {
     // Open paid/accepted/in_progress bookings must pass through cancelled -> refunded per booking_transitions.
     if (["paid", "accepted", "in_progress"].includes(current)) {
@@ -178,15 +187,14 @@ export async function updateBookingStatus(_prev: FormState, formData: FormData):
     const { error: refundErr } = await supabase.from("bookings").update({ status: "refunded" }).eq("id", bookingId);
     if (refundErr) return { error: refundErr.message };
 
-    // Wallet-paid bookings are refunded to the wallet by the bookings_after_write trigger
-    // (subtotal back, service fee kept). Only older, pre-wallet bookings need a manual record.
-    const { count: walletCharges } = await supabase
+    // Safepay refunds are queued by the bookings_after_write trigger (paid amount minus
+    // Safepay's fee and tax). Only very old bookings with no charge row need a manual record.
+    const { count: chargeCount } = await supabase
       .from("payments")
       .select("id", { count: "exact", head: true })
       .eq("booking_id", bookingId)
-      .eq("provider", "wallet")
       .eq("kind", "charge");
-    if (booking.total_pkr > 0 && !walletCharges) {
+    if (booking.total_pkr > 0 && !chargeCount) {
       await supabase.from("payments").insert({
         booking_id: bookingId,
         kind: "refund",
@@ -198,11 +206,32 @@ export async function updateBookingStatus(_prev: FormState, formData: FormData):
       });
     }
     await logNoteIfAny();
+    const refund = await processBookingRefund(bookingId);
+    revalidatePath("/admin", "layout");
+    revalidatePath("/studio", "layout");
+    return {
+      message: refund.ok
+        ? `Booking ${booking.ref_code} refunded through Safepay (PKR ${refund.amountPkr.toLocaleString("en-PK")}).`
+        : `Booking ${booking.ref_code} updated. ${refund.error === "No Safepay refund is queued for this booking." ? "No paid Safepay charge to refund." : `Refund needs a retry: ${refund.error}`}`,
+    };
   }
 
   revalidatePath("/admin", "layout");
   revalidatePath("/studio", "layout");
   return { message: `Booking ${booking.ref_code} updated.` };
+}
+
+/** Send (or retry) the Safepay refund queued for a closed booking. */
+export async function retryRefund(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin("/admin/payouts");
+  const parsed = retryRefundSchema.safeParse({ bookingId: text(formData, "bookingId") });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid booking." };
+
+  const result = await processBookingRefund(parsed.data.bookingId);
+  revalidatePath("/admin/payouts");
+  revalidatePath("/admin/bookings");
+  if (!result.ok) return { error: result.error };
+  return { message: `Safepay refund of PKR ${result.amountPkr.toLocaleString("en-PK")} sent.` };
 }
 
 export async function processPayout(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -361,10 +390,9 @@ export async function updatePlatformSettings(_prev: FormState, formData: FormDat
     autoCompleteHours: text(formData, "autoCompleteHours"),
     disputeWindowHours: text(formData, "disputeWindowHours"),
     serviceFeePct: text(formData, "serviceFeePct"),
-    topupFeePct: text(formData, "topupFeePct"),
-    topupFeeFixedPkr: text(formData, "topupFeeFixedPkr"),
-    minTopupPkr: text(formData, "minTopupPkr"),
-    maxTopupPkr: text(formData, "maxTopupPkr"),
+    safepayFeePct: text(formData, "safepayFeePct"),
+    safepayFeeFixedPkr: text(formData, "safepayFeeFixedPkr"),
+    safepayFeeTaxPct: text(formData, "safepayFeeTaxPct"),
   };
   const testPaymentsEnabled = formData.get("testPaymentsEnabled") === "on";
   const parsed = platformSettingsSchema.safeParse(values);
@@ -379,10 +407,9 @@ export async function updatePlatformSettings(_prev: FormState, formData: FormDat
       dispute_window_hours: parsed.data.disputeWindowHours,
       test_payments_enabled: testPaymentsEnabled,
       service_fee_pct: parsed.data.serviceFeePct,
-      topup_fee_pct: parsed.data.topupFeePct,
-      topup_fee_fixed_pkr: parsed.data.topupFeeFixedPkr,
-      min_topup_pkr: parsed.data.minTopupPkr,
-      max_topup_pkr: parsed.data.maxTopupPkr,
+      safepay_fee_pct: parsed.data.safepayFeePct,
+      safepay_fee_fixed_pkr: parsed.data.safepayFeeFixedPkr,
+      safepay_fee_tax_pct: parsed.data.safepayFeeTaxPct,
     },
     { onConflict: "id" },
   );
@@ -397,42 +424,6 @@ export async function updatePlatformSettings(_prev: FormState, formData: FormDat
   revalidatePath("/account", "layout");
   updateTag("platform-settings");
   return { message: "Platform settings saved." };
-}
-
-/** Credit or debit a customer's wallet with a reason. Goes through admin_wallet_adjust() so the ledger stays in sync. */
-export async function adjustWallet(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin("/admin/wallets");
-
-  const values = {
-    email: text(formData, "email"),
-    amountPkr: text(formData, "amountPkr"),
-    note: text(formData, "note"),
-  };
-  const parsed = walletAdjustSchema.safeParse(values);
-  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
-
-  const supabase = await createClient();
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id")
-    .ilike("email", parsed.data.email)
-    .maybeSingle();
-  if (!profile) return { fieldErrors: { email: "No user with that email." }, values };
-
-  const { data, error } = await supabase.rpc("admin_wallet_adjust", {
-    p_customer: profile.id,
-    p_amount_pkr: parsed.data.amountPkr,
-    p_note: parsed.data.note,
-  });
-  if (error) {
-    console.error("adjustWallet failed", error);
-    const message = error.message === "insufficient_funds" ? "That debit is more than the wallet balance." : error.message;
-    return { error: message, values };
-  }
-
-  revalidatePath("/admin/wallets");
-  const balance = (data as { balance_after?: number } | null)?.balance_after;
-  return { message: `Wallet updated. New balance: PKR ${Number(balance ?? 0).toLocaleString("en-PK")}.` };
 }
 
 export async function updateRecommendationStatus(_prev: FormState, formData: FormData): Promise<FormState> {

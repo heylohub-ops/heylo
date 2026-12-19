@@ -5,7 +5,7 @@ import { LegalPage, type LegalSection } from "@/features/legal/legal-page";
 
 export const metadata: Metadata = {
   title: "Refund Policy | HEYLO",
-  description: "How cancellations, late deliveries, revisions and refunds work when you book a personalised video.",
+  description: "How cancellations, late deliveries, revisions and Safepay refunds work when you book a personalised video.",
 };
 
 const sections: LegalSection[] = [
@@ -15,15 +15,19 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          This Refund Policy explains when you can cancel an order and when you may be entitled to a refund, credit or
+          This Refund Policy explains when you can cancel an order and when you may be entitled to a refund or
           re-delivery. It forms part of our <Link href="/terms">Terms &amp; Conditions</Link> and applies to orders
           placed through {legalConfig.productName}.
         </p>
         <p>
-          Orders on {legalConfig.productName} are paid using your HEYLO Wallet balance, which is funded upfront
-          through Safepay. When you add money to your wallet via Safepay, the gateway&apos;s processing fee is paid at
-          top-up so your wallet receives the full credit amount you chose. When an order is refunded, the approved order
-          amount returns directly to your HEYLO Wallet with no extra processing fee deducted.
+          Orders on {legalConfig.productName} are paid directly through Safepay. The amount you pay at checkout includes
+          the video price, the HEYLO service fee and the Safepay processing fee with the tax on that fee. Refunds are
+          sent back through Safepay to the same card, Raast or mobile wallet account you paid with.
+        </p>
+        <p>
+          Safepay does not return its processing fee or the tax on that fee when an order is refunded. So when an order
+          is refunded, the amount returned to you is what you paid minus Safepay&apos;s fee and tax. HEYLO&apos;s
+          service fee is returned to you as part of the refund.
         </p>
         <p>
           Because every video is made to order, timing matters. We look at whether the talent has accepted the order,
@@ -42,12 +46,15 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          You can cancel free of charge at any time before the talent accepts your request. The order amount is returned
-          directly to your <Link href="/account/wallet">HEYLO Wallet</Link> with no gateway processing fee deducted.
+          You can cancel free of charge at any time before the talent accepts your request. We send the amount you paid
+          minus Safepay&apos;s fee and tax back through Safepay. HEYLO&apos;s service fee is returned to you.
         </p>
         <p>
-          If the talent does not accept or respond within the response period shown on the platform, we will cancel the
-          order automatically and credit the order amount straight back to your HEYLO Wallet.
+          If the talent declines your request or does not accept or respond within the response period shown on the
+          platform, we will cancel the order automatically and send the same refund back through Safepay.
+        </p>
+        <p>
+          If you cancel before paying (for example on Safepay&apos;s payment page), nothing is charged.
         </p>
       </>
     ),
@@ -63,14 +70,13 @@ const sections: LegalSection[] = [
         </p>
         <ul>
           <li>
-            If the talent has not started work and a cancellation is approved, we will refund the full order amount back
-            to your HEYLO Wallet with no additional payment processing fee deducted. Any checkout service fee or tax
-            shown separately when placing the order is non-refundable except where required by law.
+            If the talent has not started work and a cancellation is approved, we will refund the amount you paid minus
+            Safepay&apos;s fee and tax back through Safepay. HEYLO&apos;s service fee is returned to you.
           </li>
           <li>
-            If work has started but the video has not been delivered, we may offer a partial wallet refund after
-            considering the talent&apos;s time and costs. We will explain the proposed amount before completing the
-            cancellation.
+            If work has started but the video has not been delivered, we may offer a partial refund after considering
+            the talent&apos;s time and costs. We will explain the proposed amount before completing the cancellation.
+            Safepay&apos;s fee and tax are still not returned by Safepay.
           </li>
           <li>
             Once the video has been delivered, the order is generally non-refundable except in the situations described
@@ -95,8 +101,8 @@ const sections: LegalSection[] = [
         </p>
         <p>
           If the video is more than 24 hours late and the delay is not caused by missing information from you, you may
-          request a full refund or choose to wait for delivery. If you have already received a partial remedy, we will
-          take that into account. Repeated delays may also lead us to remove a talent from the platform.
+          request a refund or choose to wait for delivery. If you have already received a partial remedy, we will take
+          that into account. Repeated delays may also lead us to remove a talent from the platform.
         </p>
       </>
     ),
@@ -108,11 +114,12 @@ const sections: LegalSection[] = [
       <>
         <p>
           If a talent declines your request, becomes unavailable, cannot complete the order or does not deliver, we will
-          cancel the order and credit the order amount straight back to your HEYLO Wallet.
+          cancel the order and send the amount you paid minus Safepay&apos;s fee and tax back through Safepay.
+          HEYLO&apos;s service fee is returned to you.
         </p>
         <p>
-          Your refunded balance is available immediately in your wallet, so you can rebook with another talent or save
-          it for a future order.
+          The money goes back to the card, Raast or mobile wallet account you paid with. The time it takes to appear
+          depends on your bank or payment provider.
         </p>
       </>
     ),
@@ -145,8 +152,8 @@ const sections: LegalSection[] = [
         </p>
         <p>
           If the talent has used their included revisions and the video still does not reasonably match your request, we
-          may offer a full or partial wallet refund. We will look at the original instructions, the delivered video and
-          the talent&apos;s revision terms.
+          may offer a full or partial refund. We will look at the original instructions, the delivered video and the
+          talent&apos;s revision terms.
         </p>
       </>
     ),
@@ -156,13 +163,12 @@ const sections: LegalSection[] = [
     title: "When a refund may not apply",
     content: (
       <>
-        <p>Refunds are generally not available where:</p>
+        <p>
+          Except for the Safepay fee and tax described above, which Safepay does not return on any refund, refunds are
+          generally not available where:
+        </p>
         <ul>
           <li>you simply change your mind after the video has been delivered;</li>
-          <li>
-            wallet top-ups themselves or the Safepay processing fee paid when adding money to your wallet (wallet credit
-            is non-withdrawable unless mandatory law requires otherwise);
-          </li>
           <li>the issue is caused by incorrect or incomplete details you supplied;</li>
           <li>
             the video differs only in minor creative choices, style or wording that were not part of your instructions;
@@ -209,37 +215,41 @@ const sections: LegalSection[] = [
           <li>the order reference or the talent&apos;s name;</li>
           <li>the email address on your account;</li>
           <li>what went wrong and when;</li>
-          <li>whether you want a refund, re-delivery or credit; and</li>
+          <li>whether you want a refund or re-delivery; and</li>
           <li>any supporting screenshots or details.</li>
         </ul>
         <p>
           We will acknowledge your request and may ask for more information. Once reviewed and approved, eligible
-          refunds are credited directly to your HEYLO Wallet.
+          refunds are sent through Safepay to the account you paid with.
         </p>
       </>
     ),
   },
   {
     id: "how-paid",
-    title: "How refunds are paid (Safepay & HEYLO Wallet)",
+    title: "How refunds are paid (Safepay)",
     content: (
       <>
         <p>
-          Money enters {legalConfig.productName} when you add credit to your HEYLO Wallet through Safepay (by card,
-          Raast or mobile wallet). Any Safepay payment processing fee is charged upfront when you top up your wallet and
-          is non-refundable, except where mandatory law requires otherwise.
+          Money is paid directly to {legalConfig.productName} through Safepay when you place an order (by card, Raast
+          or mobile wallet). Refunds are sent back through Safepay as a full or partial refund of your original payment.
         </p>
         <p>
-          Because gateway processing fees are already settled at wallet top-up, no second processing fee is deducted
-          when an order is refunded. For declined, expired, cancelled or approved disputed orders, the exact order
-          amount is credited directly back into your <Link href="/account/wallet">HEYLO Wallet</Link> and is immediately
-          available in your balance for any future order.
+          Safepay does not charge a separate refund fee, but it keeps the original processing fee and the tax on that
+          fee. That amount is not returned to us, so it is deducted from your refund. The refund you receive is:
         </p>
         <p>
-          Any separate order service fee or tax displayed at checkout is non-refundable once an order is placed, unless
-          required by law. HEYLO Wallet balances and order refunds stay in your wallet as platform credit and cannot be
-          cashed out or transferred back to a card, bank account or mobile wallet via Safepay, except where mandatory
-          consumer protection law requires otherwise.
+          <strong>Amount you paid − Safepay&apos;s processing fee and tax</strong>
+        </p>
+        <p>
+          Example: you paid PKR 1,102 for a PKR 1,000 video (PKR 30 HEYLO service fee, PKR 62 Safepay fee and PKR 10
+          tax). If the order is cancelled, Safepay keeps PKR 72 and we refund you PKR 1,030. HEYLO&apos;s PKR 30 service
+          fee is returned to you.
+        </p>
+        <p>
+          The time it takes for the refund to appear depends on your bank or payment provider. Some payment methods
+          support only full refunds, or refunds only within a limited time; where a partial refund is not possible, we
+          will tell you before completing the cancellation.
         </p>
       </>
     ),

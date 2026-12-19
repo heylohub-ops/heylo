@@ -40,8 +40,6 @@ const nextConfig: NextConfig = {
       { source: "/saved", destination: "/account/favourites", permanent: false },
       { source: "/orders", destination: "/account/orders", permanent: false },
       { source: "/orders/:id", destination: "/account/orders/:id", permanent: false },
-      { source: "/wallet", destination: "/account/wallet", permanent: false },
-      { source: "/wallet/topup/return", destination: "/account/wallet/topup/return", permanent: false },
       { source: "/settings", destination: "/account/profile", permanent: false },
     ];
   },

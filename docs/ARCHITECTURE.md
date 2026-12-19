@@ -173,78 +173,48 @@ The public site lists approved creators from Supabase (`src/features/catalogue/q
 
 ## 6. Payments
 
-Customers pay for orders from a **HEYLO wallet**, which they fund through **Safepay**'s hosted checkout. Migration: `supabase/migrations/20261212000000_wallet_safepay.sql`.
+Customers pay for each order directly on **Safepay**'s hosted checkout. Migration: `supabase/migrations/20261219000000_direct_safepay_checkout.sql`. The old wallet tables and functions remain for history, but the wallet is no longer shown or used.
 
 ### Money model
 
 | Item | Who pays | Where it's set | Notes |
 |---|---|---|---|
-| Creator commission (`bookings.platform_fee_pkr`) | Comes out of the creator's share | `platform_settings.platform_fee_pct`, or a per-talent override | Posted on completion, as before |
-| Service fee (`bookings.customer_fee_pkr`) | Customer, on top of the order | `platform_settings.service_fee_pct` | % of the subtotal after any discount. **Kept on refunds** |
-| Top-up processing fee (`wallet_topups.fee_pkr`) | Customer, on top of the top-up | `topup_fee_pct` + `topup_fee_fixed_pkr` | Grossed up so the wallet gets exactly what the customer asked for |
+| Creator commission (`bookings.platform_fee_pkr`) | Comes out of the creator's share | `platform_settings.platform_fee_pct`, or a per-talent override | Posted on completion |
+| HEYLO service fee (`bookings.customer_fee_pkr`) | Customer, on top of the order | `platform_settings.service_fee_pct` + Rs 30 (Rs 50 urgent) | **Returned to the customer on a refund** |
+| Safepay fee and tax (`bookings.safepay_fee_pkr`) | Customer, on top of the order | `platform_settings.safepay_fee_pct`, `safepay_fee_fixed_pkr`, `safepay_fee_tax_pct` | Grossed up so HEYLO gets video price + service fee |
 
-- Wallet balance is **non-withdrawable platform credit**: no cash-out and no transfers.
-- Refunds go to the wallet. When a wallet-paid booking moves to `declined`, `expired`, `cancelled` or `refunded`, the `bookings_after_write` trigger credits back `subtotal_pkr`.
+- On a refund the customer gets back `total_pkr - safepay_kept_fee(total_pkr)`: the video price and HEYLO service fee. Safepay keeps its original fee and tax.
+- The money maths lives in `src/lib/pricing.ts`, mirrored in SQL by `safepay_kept_fee()` and `safepay_charge_total()`.
 
 ### Tables
 
-- `wallets`: one row per customer. `balance_pkr` must be ≥ 0.
-- `wallet_transactions`: append-only ledger (`topup | order_charge | order_refund | adjustment`). Unique indexes allow one charge and one refund per booking and one credit per top-up, so every money movement is idempotent.
-- `wallet_topups`: one row per Safepay checkout, holding the tracker, status and amounts.
+- `payments`: one `charge` row per Safepay tracker and one `refund` row per closed booking (provider `safepay`).
 - `payment_webhook_events`: raw webhooks, deduped on `(provider, event_token)`, with any processing error.
-
-Only security-definer functions write to these tables. Every balance change goes through `wallet_post()`, which locks the wallet row.
 
 ### Flow
 
-```mermaid
-sequenceDiagram
-    actor C as Customer
-    participant App as Next.js
-    participant DB as Supabase
-    participant SP as Safepay
-    participant WH as /api/webhooks/safepay
-
-    C->>App: Place order (wallet short by X)
-    App->>DB: customer_start_topup(X) -> charged = X + fee
-    App->>SP: POST /order/payments/v3 -> tracker; POST /client/passport/v1/token -> tbt
-    App->>DB: topup_attach_tracker (service role)
-    App-->>C: redirect to Safepay hosted checkout
-    C->>SP: pay (card / Raast / wallet)
-    SP->>WH: payment.succeeded (X-SFPY-SIGNATURE, HMAC-SHA512)
-    WH->>DB: log event, then wallet_credit_topup(tracker, amount)
-    SP-->>C: redirect to /wallet/topup/return?topup=..&next=/book/..?resume=1
-    App->>SP: GET /reporter/api/v1/payments/{tracker} (backs up a slow webhook)
-    App->>DB: wallet_credit_topup (no-op if already credited)
-    C->>App: back on checkout, order auto-placed
-    App->>DB: customer_create_booking -> debit wallet, booking paid
-```
-
-- **Safepay is the source of truth.** The webhook and the return page both call `wallet_credit_topup`, which is idempotent and checks the amount against `charged_pkr` when the gateway reports one.
-- The return page never trusts `?tracker=` from the URL. It reads the tracker from the customer's own `wallet_topups` row (under RLS) and asks Safepay directly.
-- `customer_create_booking` raises `insufficient_funds` (with JSON `detail`: `balance`, `total`, `shortfall`) and creates nothing. The wizard then offers "Add Rs X & place order".
-- **Test mode** (`platform_settings.test_payments_enabled`): top-ups are credited instantly with `provider = 'test'` and Safepay isn't called. Turn it off at launch.
-- Housekeeping marks top-ups still `initiated` after 1 hour as `expired`. A late `payment.succeeded` still credits them.
+1. `customer_start_booking()` checks the brief, applies a coupon and creates a `pending_payment` booking with the grossed-up total.
+2. `placeOrderAction` opens a Safepay checkout and stores the tracker with `booking_attach_tracker()`. **Test mode** (`test_payments_enabled`) marks the order paid at once and skips Safepay.
+3. Safepay confirms with a signed `payment.succeeded` webhook (`/api/webhooks/safepay`), or the return page checks the tracker. Both call `booking_payment_succeeded()`, which marks the booking paid.
+4. When a paid booking becomes `declined`, `expired`, `cancelled` or `refunded`, the `bookings_after_write` trigger queues a `refund` row. The server sends it through Safepay's Refund API (`POST /order/payments/v3/{tracker}/refund`, body `{ currency, amount }` in paisa). The response state `TRACKER_REFUNDED` or `TRACKER_PARTIAL_REFUND` marks the refund paid.
+5. Refunds are manual. Cancelled, declined and expired paid orders queue a `pending` refund row. An admin sends it from `/admin/payouts` (or retries it after a failure). Cancelling an order from the customer side also sends the refund immediately.
 
 ### Code
 
-- `src/lib/payments/`: the `PaymentProvider` interface (`createCheckout`, `verifyWebhook`, `fetchStatus`) and `providers/safepay.ts`. It uses plain `fetch` against the endpoints the official `@sfpy/node-core` SDK calls.
-- `src/lib/supabase/admin.ts`: the service-role client. Only the webhook and top-up confirmation use it.
-- `src/features/wallet/`: actions (`startTopupAction`, `refreshTopupAction`), `confirm.ts`, queries, fee maths and UI.
-- Pages: `/wallet`, `/wallet/topup/return` and `/admin/wallets` (balances, top-ups, webhook errors, manual adjustments).
+- `src/lib/payments/`: the `PaymentProvider` interface (`createCheckout`, `verifyWebhook`, `fetchStatus`, `refund`) and `providers/safepay.ts`.
+- `src/features/booking/checkout.ts`: `confirmBookingPayment()` and `processBookingRefund()`.
+- Pages: `/account/payment/return`, `/account/orders/[id]` (cancel), `/admin/payouts` (refunds and retry).
 
 ### Configuration
 
-Environment variables: `SAFEPAY_ENV` (`sandbox|production`), `SAFEPAY_API_KEY`, `SAFEPAY_SECRET_KEY`, `SAFEPAY_WEBHOOK_SECRET`, optional `SAFEPAY_INTENT` (`CYBERSOURCE|MPGS`), `SUPABASE_SECRET_KEY` and `NEXT_PUBLIC_SITE_URL`.
+Environment variables: `SAFEPAY_ENV` (`sandbox|production`), `SAFEPAY_API_KEY`, `SAFEPAY_SECRET_KEY`, `SAFEPAY_WEBHOOK_SECRET`, optional `SAFEPAY_INTENT` (`CYBERSOURCE|MPGS`), `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SITE_URL`.
 
 In the Safepay dashboard, add the endpoint `https://<domain>/api/webhooks/safepay` under **Developers → Endpoints** with v2.0.0 events, then copy its shared secret.
 
 ### Still to confirm with Safepay
 
-- The actual MDR. The pricing page says 2.9% + Rs 30 for cards; a help article says a flat 2.5%. The defaults use the former, and admins can change them in Settings.
-- Whether the webhook's `data.amount` is in paisa. If it isn't, amounts won't match: the webhook logs an error and the return page still credits the top-up.
-- Whether JazzCash is supported.
-- Legal: SBP's EMI rules on stored value. The wallet is designed as closed-loop, non-withdrawable credit.
+- The actual MDR. The defaults use 2.9% + Rs 30 plus 16% tax (Punjab), and admins can change them in Settings.
+- Run one sandbox payment and one partial refund before going live to confirm the fee, tax and refund response.
 
 ---
 

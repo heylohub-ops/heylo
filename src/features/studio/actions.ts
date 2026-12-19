@@ -234,7 +234,12 @@ export async function respondToBooking(_prev: FormState, formData: FormData): Pr
   }
 
   revalidatePath("/studio", "layout");
-  return { message: parsed.data.decision === "accept" ? "Accepted. Record your video and upload it." : "Request declined." };
+  return {
+    message:
+      parsed.data.decision === "accept"
+        ? "Accepted. Record your video and upload it."
+        : "Request declined.",
+  };
 }
 
 type PrepareResult = { error: string } | { path: string; token: string };

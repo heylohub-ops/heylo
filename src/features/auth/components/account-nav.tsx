@@ -75,7 +75,6 @@ function accountLinks(user: CurrentUser): MenuLink[] {
   links.push(
     { href: "/account/orders", label: "Orders" },
     { href: "/account/deliveries", label: "Deliveries" },
-    { href: "/account/wallet", label: "Wallet" },
     { href: "/account/favourites", label: "Favourites" },
   );
   if (user.role === "customer") links.push({ href: "/join/apply", label: "Become a star" });

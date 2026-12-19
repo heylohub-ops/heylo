@@ -51,10 +51,10 @@ export function PlatformSettingsForm({ settings }: { settings: PlatformSettings 
       />
 
       <fieldset className="grid gap-4 rounded-xl border border-border p-4">
-        <legend className="px-1 text-sm font-semibold text-fg">Customer fees &amp; wallet</legend>
+        <legend className="px-1 text-sm font-semibold text-fg">Customer fees &amp; Safepay</legend>
 
         <Field
-          label="Service fee (%)"
+          label="HEYLO service fee (%)"
           name="serviceFeePct"
           type="number"
           min={0}
@@ -63,54 +63,49 @@ export function PlatformSettingsForm({ settings }: { settings: PlatformSettings 
           required
           defaultValue={values.serviceFeePct ?? settings.serviceFeePct}
           error={errors.serviceFeePct}
-          hint="Added on top of every order and paid by the customer from their wallet. Kept by HEYLO, including when an order is refunded."
+          hint="Added on top of every order, together with Rs 30 (Rs 50 urgent). Returned to the customer if the order is refunded."
         />
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <Field
-            label="Top-up processing fee (%)"
-            name="topupFeePct"
+            label="Safepay fee (%)"
+            name="safepayFeePct"
             type="number"
             min={0}
             max={20}
             step="0.1"
             required
-            defaultValue={values.topupFeePct ?? settings.topupFeePct}
-            error={errors.topupFeePct}
-            hint="Should match Safepay's rate."
+            defaultValue={values.safepayFeePct ?? settings.safepayFeePct}
+            error={errors.safepayFeePct}
+            hint="Domestic cards: 2.9."
           />
           <Field
-            label="Top-up processing fee (PKR, fixed)"
-            name="topupFeeFixedPkr"
+            label="Safepay fixed fee (PKR)"
+            name="safepayFeeFixedPkr"
             type="number"
             min={0}
             max={1000}
             required
-            defaultValue={values.topupFeeFixedPkr ?? settings.topupFeeFixedPkr}
-            error={errors.topupFeeFixedPkr}
-            hint="Per top-up, on top of the %."
+            defaultValue={values.safepayFeeFixedPkr ?? settings.safepayFeeFixedPkr}
+            error={errors.safepayFeeFixedPkr}
+            hint="Per payment: 30."
           />
           <Field
-            label="Minimum top-up (PKR)"
-            name="minTopupPkr"
+            label="Tax on Safepay fee (%)"
+            name="safepayFeeTaxPct"
             type="number"
-            min={1}
+            min={0}
+            max={50}
+            step="0.1"
             required
-            defaultValue={values.minTopupPkr ?? settings.minTopupPkr}
-            error={errors.minTopupPkr}
-          />
-          <Field
-            label="Maximum top-up (PKR)"
-            name="maxTopupPkr"
-            type="number"
-            min={1}
-            required
-            defaultValue={values.maxTopupPkr ?? settings.maxTopupPkr}
-            error={errors.maxTopupPkr}
+            defaultValue={values.safepayFeeTaxPct ?? settings.safepayFeeTaxPct}
+            error={errors.safepayFeeTaxPct}
+            hint="Punjab: 16."
           />
         </div>
         <p className="text-xs leading-relaxed text-muted">
-          The customer pays the processing fee on top, so their wallet gets exactly the amount they chose.
+          These are added on top of the customer&apos;s price so Safepay&apos;s fee and tax are paid by the customer. On a
+          refund, Safepay keeps its fee and tax, so the customer gets back what they paid minus that amount.
         </p>
       </fieldset>
 
@@ -122,10 +117,10 @@ export function PlatformSettingsForm({ settings }: { settings: PlatformSettings 
           className="mt-0.5 size-4 accent-[var(--brand)]"
         />
         <span>
-          <span className="block text-sm font-semibold text-fg">Test top-ups (no real charge)</span>
+          <span className="block text-sm font-semibold text-fg">Test payments (no real charge)</span>
           <span className="mt-0.5 block text-xs leading-relaxed text-muted">
-            Wallet top-ups are credited instantly without going to Safepay. Turn this off at launch, once Safepay keys
-            and the webhook are configured.
+            Orders are marked paid at once without going to Safepay. Turn this off at launch, once Safepay keys and the
+            webhook are configured.
           </span>
         </span>
       </label>

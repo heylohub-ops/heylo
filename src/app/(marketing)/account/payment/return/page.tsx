@@ -2,9 +2,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Loader2 } from "lucide-react";
 import { requireUser } from "@/features/auth/queries";
-import { safeNext } from "@/features/auth/redirect";
-import { TopupReturn } from "@/features/wallet/components/topup-return";
-import { confirmTopup } from "@/features/wallet/confirm";
+import { confirmBookingPayment } from "@/features/booking/checkout";
+import { PaymentReturn } from "@/features/booking/components/payment-return";
 
 export const metadata: Metadata = {
   title: "Confirming payment | HEYLO",
@@ -17,10 +16,10 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Safepay sends the customer here after checkout (?topup=<id>&next=<path>&tracker=...).
- * We ignore the tracker in the URL and re-check our own top-up row with Safepay.
+ * Safepay sends the customer here after checkout (?booking=<id>&tracker=...).
+ * We ignore the tracker in the URL and re-check our own booking payment with Safepay.
  */
-export default function TopupReturnPage({ searchParams }: { searchParams: ReturnSearchParams }) {
+export default function PaymentReturnPage({ searchParams }: { searchParams: ReturnSearchParams }) {
   return (
     <div className="py-6 sm:py-10">
       <Suspense fallback={<Pending />}>
@@ -32,12 +31,11 @@ export default function TopupReturnPage({ searchParams }: { searchParams: Return
 
 async function ReturnContent({ searchParams }: { searchParams: ReturnSearchParams }) {
   const params = await searchParams;
-  const topupId = one(params.topup);
-  const next = safeNext(one(params.next), "/account/wallet");
-  await requireUser(`/account/wallet/topup/return?topup=${encodeURIComponent(topupId)}&next=${encodeURIComponent(next)}`);
+  const bookingId = one(params.booking);
+  await requireUser(`/account/payment/return?booking=${encodeURIComponent(bookingId)}`);
 
-  const initial = UUID.test(topupId) ? await confirmTopup(topupId) : { state: "not_found" as const };
-  return <TopupReturn topupId={topupId} next={next} initial={initial} />;
+  const initial = UUID.test(bookingId) ? await confirmBookingPayment(bookingId) : ({ state: "not_found" } as const);
+  return <PaymentReturn bookingId={bookingId} initial={initial} />;
 }
 
 function Pending() {

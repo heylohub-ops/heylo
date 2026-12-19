@@ -5,7 +5,6 @@ import { requireUserId, getAuthUserId, requireUser } from "@/features/auth/queri
 import { getMyFavoriteTalents } from "@/features/favorites/queries";
 import { getMyOrdersBundle, type OrderSummary } from "@/features/orders/queries";
 import type { BookingStatus } from "@/features/studio/queries";
-import { getMyWallet } from "@/features/wallet/queries";
 import { createClient } from "@/lib/supabase/server";
 
 export const ON_THE_WAY_STATUSES: BookingStatus[] = ["pending_payment", "paid", "accepted", "in_progress"];
@@ -36,10 +35,9 @@ export async function getAccountOverview() {
   const userPromise = requireUser("/account"); // shares the navbar's cached lookup; runs alongside the queries below
   const supabase = await createClient();
 
-  const [user, { placedOrders }, wallet, favourites, profileRes, ticketsRes] = await Promise.all([
+  const [user, { placedOrders }, favourites, profileRes, ticketsRes] = await Promise.all([
     userPromise,
     getMyOrdersBundle(),
-    getMyWallet(),
     getMyFavoriteTalents(),
     supabase.from("profiles").select("created_at").eq("id", userId).maybeSingle(),
     supabase
@@ -85,7 +83,6 @@ export async function getAccountOverview() {
     stats: {
       onTheWay: onTheWay.length,
       ready: ready.length,
-      walletBalance: wallet?.balance ?? 0,
       spentThisMonth,
       favourites: favourites.length,
       openTickets: ticketsRes.count ?? 0,
@@ -93,7 +90,6 @@ export async function getAccountOverview() {
     },
     attention,
     recentOrders: placedOrders.slice(0, 5),
-    recentTransactions: wallet?.transactions.slice(0, 3) ?? [],
     favourites: favourites.slice(0, 4),
     spendByMonth,
   };

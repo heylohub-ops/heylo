@@ -3,8 +3,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * Safepay webhook (Dashboard > Developers > Endpoints, v2.0.0 events).
- * The source of truth for top-ups: verify signature -> dedupe by event token -> credit.
- * Retries are safe: events are deduped here and crediting is idempotent in SQL.
+ * The source of truth for order payments: verify signature -> dedupe by event token ->
+ * mark the booking paid or failed. Retries are safe: events are deduped here and the
+ * booking RPCs are idempotent in SQL.
  */
 export async function POST(request: Request) {
   const rawBody = await request.text();
@@ -61,20 +62,30 @@ export async function POST(request: Request) {
     return Response.json({ received: true, ignored: true });
   }
 
+  // Refunds are sent from our server and recorded from the API response. A refund webhook
+  // only needs to be acknowledged (the status check keeps the payment row in sync).
+  if (event.type.toLowerCase().includes("refund")) {
+    await markDone();
+    return Response.json({ received: true, ignored: true });
+  }
+
   const rpc =
     event.state === "succeeded"
-      ? admin.rpc("wallet_credit_topup", {
+      ? admin.rpc("booking_payment_succeeded", {
           p_tracker: event.providerRef,
           p_amount_paisa: event.amountPaisa,
           p_raw: { source: "webhook", event: event.raw },
         })
-      : admin.rpc("wallet_fail_topup", { p_tracker: event.providerRef, p_raw: { source: "webhook", event: event.raw } });
+      : admin.rpc("booking_payment_failed", {
+          p_tracker: event.providerRef,
+          p_raw: { source: "webhook", event: event.raw },
+        });
 
   const { error } = await rpc;
   if (error) {
-    // P0002 unknown tracker (not ours) and 22023 amount mismatch won't fix themselves on
-    // retry: ack them and leave the error on the event row for an admin. Anything else
-    // (e.g. a database blip): 500 so Safepay retries.
+    // P0002 unknown tracker (not one of our order payments) and 22023 amount mismatch
+    // won't fix themselves on retry: ack them and leave the error on the event row for an
+    // admin. Anything else (e.g. a database blip): 500 so Safepay retries.
     const permanent = error.code === "P0002" || error.code === "22023";
     console.error("Safepay webhook: processing failed", { tracker: event.providerRef, error });
     await markDone(error.message);

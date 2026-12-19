@@ -6,40 +6,42 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
 import { formatPKR } from "@/lib/utils";
-import { refreshTopupAction } from "../actions";
-import type { TopupOutcome } from "../confirm";
+import { refreshBookingPaymentAction } from "../actions";
+import type { BookingPaymentOutcome } from "../checkout";
 
 const POLL_MS = 3000;
 const GIVE_UP_AFTER = 20; // ~1 minute
 
-/** Shown after Safepay sends the customer back. Polls until the payment is confirmed. */
-export function TopupReturn({ topupId, next, initial }: { topupId: string; next: string; initial: TopupOutcome }) {
+/** Shown after Safepay sends the customer back. Polls until the order payment is confirmed. */
+export function PaymentReturn({ bookingId, initial }: { bookingId: string; initial: BookingPaymentOutcome }) {
   const router = useRouter();
   const [outcome, setOutcome] = useState(initial);
   const [tries, setTries] = useState(0);
   const redirected = useRef(false);
+  const orderUrl = `/account/orders/${bookingId}`;
 
   useEffect(() => {
     if (outcome.state !== "pending" || tries >= GIVE_UP_AFTER) return;
     const timer = window.setTimeout(async () => {
-      const result = await refreshTopupAction(topupId);
+      const result = await refreshBookingPaymentAction(bookingId);
       setOutcome(result);
       setTries((n) => n + 1);
     }, POLL_MS);
     return () => window.clearTimeout(timer);
-  }, [outcome.state, tries, topupId]);
+  }, [outcome.state, tries, bookingId]);
 
   useEffect(() => {
-    if (outcome.state !== "succeeded" || redirected.current) return;
+    if (outcome.state !== "paid" || redirected.current) return;
     redirected.current = true;
-    const timer = window.setTimeout(() => router.replace(next), 1500);
+    const timer = window.setTimeout(() => router.replace(orderUrl), 1500);
     return () => window.clearTimeout(timer);
-  }, [outcome.state, next, router]);
+  }, [outcome.state, orderUrl, router]);
 
-  if (outcome.state === "succeeded") {
+  if (outcome.state === "paid") {
     return (
       <Status icon={<CheckCircle2 className="size-10 text-emerald-500" aria-hidden />} title="Payment received">
-        {outcome.creditPkr ? `${formatPKR(outcome.creditPkr)} is now in your wallet. ` : ""}Taking you back…
+        {outcome.totalPkr ? `We received ${formatPKR(outcome.totalPkr)}. ` : ""}Your brief is on its way to the creator.
+        Taking you to your order…
       </Status>
     );
   }
@@ -47,13 +49,13 @@ export function TopupReturn({ topupId, next, initial }: { topupId: string; next:
   if (outcome.state === "failed" || outcome.state === "not_found") {
     return (
       <Status icon={<XCircle className="size-10 text-red-500" aria-hidden />} title="Payment didn't go through">
-        Nothing was added to your wallet. If money left your account, it will be reversed by your bank.
+        No order was charged. If money left your account, it will be reversed by your bank.
         <span className="mt-4 flex justify-center gap-2">
-          <Link href={next} className={buttonClass("primary")}>
-            Try again
+          <Link href={orderUrl} className={buttonClass("primary")}>
+            View order
           </Link>
-          <Link href="/account/wallet" className={buttonClass("outline")}>
-            My wallet
+          <Link href="/browse" className={buttonClass("outline")}>
+            Browse creators
           </Link>
         </span>
       </Status>
@@ -63,11 +65,11 @@ export function TopupReturn({ topupId, next, initial }: { topupId: string; next:
   if (tries >= GIVE_UP_AFTER) {
     return (
       <Status icon={<Loader2 className="size-10 text-brand" aria-hidden />} title="Still confirming">
-        Safepay hasn&apos;t confirmed this payment yet. It will appear in your wallet as soon as it does. You can
-        safely leave this page.
+        Safepay hasn&apos;t confirmed this payment yet. Your order will update as soon as it does. You can safely leave
+        this page.
         <span className="mt-4 flex justify-center gap-2">
-          <Link href="/account/wallet" className={buttonClass("primary")}>
-            My wallet
+          <Link href={orderUrl} className={buttonClass("primary")}>
+            View order
           </Link>
         </span>
       </Status>

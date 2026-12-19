@@ -3,12 +3,11 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Loader2, Lock, Mail, Wallet } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, Lock, Mail } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
 import { legalConfig } from "@/config/legal";
 import type { TalentService } from "@/data/talent-profile";
-import { startTopupAction } from "@/features/wallet/actions";
-import type { WalletFees } from "@/features/wallet/queries";
+import type { BookingFees } from "../queries";
 import { formatPKR } from "@/lib/utils";
 import { checkCouponAction, placeOrderAction } from "../actions";
 import {
@@ -38,13 +37,10 @@ export function BookingWizard({
   talent,
   services,
   fees,
-  walletBalance,
 }: {
   talent: BookingTalent;
   services: TalentService[];
-  fees: WalletFees;
-  /** null when signed out. */
-  walletBalance: number | null;
+  fees: BookingFees;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -76,10 +72,7 @@ export function BookingWizard({
   const [placing, startPlacing] = useTransition();
   const [submitError, setSubmitError] = useState("");
   const [order, setOrder] = useState<BookingOrder | null>(null);
-  const [balance, setBalance] = useState<number | null>(walletBalance);
-  // Set when the customer comes back from a top-up made to cover this order.
-  const [resumeAfterTopup, setResumeAfterTopup] = useState(false);
-  const autoPlaced = useRef(false);
+  const paymentCancelled = searchParams.get("payment") === "cancelled";
 
   const headingRef = useRef<HTMLDivElement>(null);
   const confirmationRef = useRef<HTMLDivElement>(null);
@@ -87,13 +80,9 @@ export function BookingWizard({
   const service = serviceFor(services, draft.serviceId);
   const isUrgentService = Boolean(service.isUrgent);
   const totals = useMemo(
-    () => calculateTotals(service.price, appliedPromo?.percentOff ?? null, fees.serviceFeePct, isUrgentService),
-    [service.price, appliedPromo, fees.serviceFeePct, isUrgentService],
+    () => calculateTotals(service.price, appliedPromo?.percentOff ?? null, fees, isUrgentService),
+    [service.price, appliedPromo, fees, isUrgentService],
   );
-  const shortfall = balance === null ? 0 : Math.max(0, totals.total - balance);
-  // Gateways have a minimum, so a tiny shortfall still tops up the minimum.
-  const topupAmount = shortfall > 0 ? Math.max(shortfall, fees.minTopupPkr) : 0;
-  const topupCancelled = searchParams.get("topup") === "cancelled";
 
   // A visitor who filled the wizard signed out comes back here after login: restore their brief
   // and jump to the final step.
@@ -108,11 +97,10 @@ export function BookingWizard({
       setDraft({ ...restored.draft, instructions: restored.draft.instructions.slice(0, MAX_INSTRUCTIONS) });
       setAppliedPromo(restored.promo);
       setStep(3);
-      if (searchParams.get("resume") === "1" && searchParams.get("topup") !== "cancelled") setResumeAfterTopup(true);
     } catch {
       // Ignore a malformed draft.
     }
-  }, [talent.slug, services, searchParams]);
+  }, [talent.slug, services]);
 
   // Dates depend on "now", so they only exist on the client. The server snapshot is
   // empty and React fills it in after hydration, avoiding a mismatch on the static shell.
@@ -228,8 +216,8 @@ export function BookingWizard({
     window.sessionStorage.setItem(draftKey(talent.slug), JSON.stringify({ draft, promo: appliedPromo }));
   }
 
-  function checkoutPath(extra = "") {
-    return `/book/${talent.slug}?service=${encodeURIComponent(draft.serviceId)}${extra}`;
+  function checkoutPath() {
+    return `/book/${talent.slug}?service=${encodeURIComponent(draft.serviceId)}`;
   }
 
   function submitOrder() {
@@ -255,17 +243,15 @@ export function BookingWizard({
           router.push(`/login?next=${encodeURIComponent(checkoutPath())}`);
           return;
         }
-        if (result.needsTopup) {
-          // Our balance was stale (e.g. spent in another tab). Show the real one; the button
-          // switches to "Add … & place order".
-          setBalance(result.needsTopup.balance);
-          setSubmitError("Your wallet balance changed. Add the difference to place this order.");
-          return;
-        }
         if (result.fieldErrors && Object.keys(result.fieldErrors).length) {
           setErrors(result.fieldErrors);
         }
         setSubmitError(result.error ?? "We couldn't place your order. Please try again.");
+        return;
+      }
+
+      if (!result.paid) {
+        window.location.assign(result.redirectUrl);
         return;
       }
 
@@ -289,49 +275,8 @@ export function BookingWizard({
       focusError(nextErrors);
       return;
     }
-    if (shortfall > 0) {
-      topUpAndPlace();
-      return;
-    }
     submitOrder();
   }
-
-  /** Not enough in the wallet: add the shortfall on Safepay, then come back and place the order. */
-  function topUpAndPlace() {
-    setSubmitError("");
-    startPlacing(async () => {
-      saveDraft();
-      const result = await startTopupAction(topupAmount, checkoutPath("&resume=1"));
-      if (!result.ok) {
-        if (result.needsAuth) {
-          router.push(`/login?next=${encodeURIComponent(checkoutPath())}`);
-          return;
-        }
-        window.sessionStorage.removeItem(draftKey(talent.slug));
-        setSubmitError(result.error);
-        return;
-      }
-      if (result.credited) {
-        // Test mode: credited instantly, so place the order straight away.
-        window.sessionStorage.removeItem(draftKey(talent.slug));
-        setBalance((current) => (current ?? 0) + result.creditPkr);
-        setResumeAfterTopup(true);
-        return;
-      }
-      window.location.assign(result.redirectUrl);
-    });
-  }
-
-
-  // Back from a successful top-up (or test-mode credit): place the order once the balance covers it.
-  useEffect(() => {
-    if (!resumeAfterTopup || autoPlaced.current || placing || order) return;
-    if (balance === null || balance < totals.total) return;
-    autoPlaced.current = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-off: place the saved order after returning from a top-up
-    submitOrder();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once when the restored draft and balance are ready
-  }, [resumeAfterTopup, balance, totals.total]);
 
   if (order) {
     return (
@@ -351,7 +296,7 @@ export function BookingWizard({
     `A few details so ${talent.firstName} can make it feel personal.`,
     `Keep it short and specific. You can edit everything before paying.`,
     `Pick a delivery date and where we should send the finished video.`,
-    `One last look. Your payment is protected by HEYLO.`,
+    `One last look. Payment is handled securely by Safepay.`,
   ];
 
   return (
@@ -415,10 +360,7 @@ export function BookingWizard({
                   promoError={promoError}
                   checkingPromo={checkingPromo}
                   fees={fees}
-                  walletBalance={balance}
-                  shortfall={shortfall}
-                  topupAmount={topupAmount}
-                  topupCancelled={topupCancelled}
+                  paymentCancelled={paymentCancelled}
                   onEditDelivery={() => goTo(2)}
                   firstName={talent.firstName}
                 />
@@ -464,17 +406,12 @@ export function BookingWizard({
                     {placing ? (
                       <>
                         <Loader2 className="size-4 animate-spin" aria-hidden />
-                        {shortfall > 0 ? "Opening secure payment…" : "Placing order…"}
-                      </>
-                    ) : shortfall > 0 ? (
-                      <>
-                        <Wallet className="size-4" aria-hidden />
-                        {`Add ${formatPKR(topupAmount)} & place order`}
+                        Opening secure payment…
                       </>
                     ) : (
                       <>
                         <Lock className="size-4" aria-hidden />
-                        {`Pay ${formatPKR(totals.total)} from wallet`}
+                        {totals.total > 0 ? `Pay ${formatPKR(totals.total)} on Safepay` : "Place free order"}
                       </>
                     )}
                   </button>
@@ -485,7 +422,7 @@ export function BookingWizard({
                   </p>
                 )}
                 <p className="text-[11px] text-muted sm:text-right">
-                  {step < 3 ? "No payment until the final step." : "You can review the brief after placing the order."}
+                  {step < 3 ? "No payment until the final step." : "You will finish payment on Safepay's secure page."}
                 </p>
               </div>
             </div>

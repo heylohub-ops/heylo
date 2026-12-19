@@ -6,6 +6,8 @@ import {
   type CreateCheckoutInput,
   type PaymentProvider,
   type PaymentState,
+  type RefundInput,
+  type RefundResult,
   type StatusResult,
   type WebhookResult,
 } from "../types";
@@ -111,7 +113,7 @@ export const safepayProvider: PaymentProvider = {
       entry_mode: "raw",
       currency: "PKR",
       amount: toPaisa(input.chargedPkr),
-      metadata: { order_id: input.topupId, source: "hosted" },
+      metadata: { order_id: input.bookingId, source: "hosted" },
     });
     const tracker = trackerToken(session?.data?.tracker);
     if (!tracker) throw new Error("Safepay did not return a tracker");
@@ -125,7 +127,7 @@ export const safepayProvider: PaymentProvider = {
       tbt,
       tracker,
       source: "hosted",
-      order_id: input.topupId,
+      order_id: input.bookingId,
       redirect_url: input.returnUrl,
       cancel_url: input.cancelUrl,
     });
@@ -182,5 +184,28 @@ export const safepayProvider: PaymentProvider = {
     const quote = totals && isObj(totals.quote_amount) ? totals.quote_amount : null;
     const amountPaisa = num(quote?.amount) ?? null;
     return { state: mapTrackerState(state), amountPaisa, raw: res };
+  },
+
+  /**
+   * Refund all or part of a captured payment. Safepay keeps its original fee and tax.
+   * Verified against the official node-core SDK (Order/Cancel.ts) and the Refund docs:
+   * POST /order/payments/v3/{tracker}/refund, body { currency, amount } in paisa.
+   * Response tracker.state is TRACKER_REFUNDED or TRACKER_PARTIAL_REFUND on success.
+   */
+  async refund(input: RefundInput): Promise<RefundResult> {
+    if (!input.amountPkr || input.amountPkr <= 0) throw new Error("Refund amount must be positive");
+    const path = `/order/payments/v3/${encodeURIComponent(input.providerRef)}/refund`;
+    const res = await call<{ data?: unknown; status?: unknown }>("POST", path, {
+      currency: "PKR",
+      amount: toPaisa(input.amountPkr),
+    });
+    const data = isObj(res?.data) ? res.data : {};
+    const tracker = isObj(data.tracker) ? data.tracker : data;
+    const state = str(tracker.state) ?? "";
+    return {
+      state: state === "TRACKER_REFUNDED" || state === "TRACKER_PARTIAL_REFUND" ? "succeeded" : "pending",
+      providerRef: trackerToken(tracker) ?? input.providerRef,
+      raw: res,
+    };
   },
 };

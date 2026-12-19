@@ -9,7 +9,7 @@ export default async function AdminSettingsPage() {
     <>
       <PageTitle
         title="Platform Settings"
-        subtitle="Configure commission, customer fees, wallet top-ups and booking completion windows."
+        subtitle="Configure commission, customer fees, Safepay charges and booking completion windows."
       />
 
       <Panel title="Commission, fees & lifecycle">

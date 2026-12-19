@@ -113,19 +113,17 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          You fund your HEYLO Wallet upfront through Safepay (supporting cards, Raast and mobile wallets) and pay for
-          orders from your wallet balance. Any Safepay processing fee applies at the time you add funds to your wallet,
-          and all amounts, service fees or taxes are shown before you confirm.
+          You pay for each order directly through Safepay (supporting cards, Raast and mobile wallets). The price shown
+          at checkout includes the video price, the HEYLO service fee and the Safepay processing fee with the tax on
+          that fee. All amounts are shown before you confirm.
         </p>
         <p>
-          Wallet top-ups are processed by Safepay and its partner financial institutions. By topping up, you authorise
-          the charge and agree to the payment provider&apos;s terms. We do not store full card numbers. Wallet credit is
-          non-withdrawable and may only be spent on {legalConfig.productName} orders, except where mandatory law requires
-          otherwise.
+          Payments are processed by Safepay and its partner financial institutions. By paying, you authorise the charge
+          and agree to the payment provider&apos;s terms. We do not store full card numbers.
         </p>
         <p>
-          An order will not move to the talent until your wallet payment is confirmed. If a top-up or payment is
-          reversed, blocked or later found to be fraudulent, we may cancel affected orders and suspend the account.
+          An order will not move to the talent until Safepay confirms your payment. If a payment is reversed, blocked or
+          later found to be fraudulent, we may cancel affected orders and suspend the account.
         </p>
       </>
     ),
@@ -159,8 +157,9 @@ const sections: LegalSection[] = [
       <>
         <p>
           You may cancel an order before the talent accepts it. After acceptance, cancellation, late delivery and
-          wallet refunds are handled under our <Link href="/refunds">Refund Policy</Link>, which forms part of these
-          Terms. Eligible refunds return directly to your HEYLO Wallet with no extra gateway processing fee deducted.
+          refunds are handled under our <Link href="/refunds">Refund Policy</Link>, which forms part of these Terms.
+          Eligible refunds are sent back through Safepay. Safepay does not return its processing fee or the tax on that
+          fee, so that amount is deducted from the refund. The HEYLO service fee is returned with the refund.
         </p>
         <p>
           Nothing in these Terms or the Refund Policy limits any rights you have under mandatory consumer protection

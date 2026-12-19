@@ -2,16 +2,19 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/features/auth/queries";
+import { getProvider, isSafepayConfigured, siteUrl } from "@/lib/payments";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { confirmBookingPayment, type BookingPaymentOutcome } from "./checkout";
+import { getBookingFees } from "./queries";
 import { placeOrderSchema, type PlaceOrderInput } from "./schemas";
 
 export type PlaceOrderResult =
-  | { ok: true; id: string; refCode: string; total: number; status: string }
+  | { ok: true; paid: false; redirectUrl: string }
+  | { ok: true; paid: true; id: string; refCode: string; total: number; status: string }
   | {
       ok: false;
       needsAuth?: boolean;
-      /** Wallet balance is short: top up `shortfall` and try again. */
-      needsTopup?: { balance: number; total: number; shortfall: number };
       error?: string;
       fieldErrors?: Record<string, string>;
     };
@@ -24,9 +27,10 @@ const TONE_LABELS: Record<string, string> = {
 };
 
 /**
- * Places an order with a real creator, paid from the customer's wallet. All pricing, coupon
- * checks, fees and the wallet debit happen inside customer_create_booking() in Postgres; this
- * action only validates the brief.
+ * Places an order and opens Safepay checkout for the full amount (video + HEYLO service
+ * fee + Safepay fee and tax). All pricing and coupon checks happen inside
+ * customer_start_booking() in Postgres; the booking is confirmed paid only when Safepay
+ * confirms the payment (webhook or the return page).
  */
 export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrderResult> {
   const user = await getCurrentUser();
@@ -53,7 +57,7 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
   const instructions = `${order.instructions}\n\n${extras.join("\n")}`;
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("customer_create_booking", {
+  const { data, error } = await supabase.rpc("customer_start_booking", {
     p_service_id: order.serviceId,
     p_recipient_name: order.recipientName,
     p_from_name: order.fromName || null,
@@ -65,33 +69,84 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
     p_coupon_code: order.couponCode || null,
   });
 
-  if (error?.message === "insufficient_funds") {
-    let info = { balance: 0, total: 0, shortfall: 0 };
-    try {
-      info = { ...info, ...(JSON.parse(error.details ?? "{}") as typeof info) };
-    } catch {
-      // keep zeros; the client recomputes from its own totals
-    }
-    return {
-      ok: false,
-      needsTopup: { balance: Number(info.balance), total: Number(info.total), shortfall: Number(info.shortfall) },
-      error: "Your wallet balance isn't enough for this order.",
-    };
-  }
-
   if (error || !data) {
     console.error("placeOrderAction failed", error);
     return { ok: false, error: error?.message || "We couldn't place your order. Please try again." };
   }
 
-  const result = data as { id: string; ref_code: string; total_pkr: number; status: string };
+  const booking = data as { id: string; ref_code: string; total_pkr: number; status: string };
 
-  revalidatePath("/account", "layout");
-  revalidatePath("/studio");
-  revalidatePath("/studio/requests");
-  revalidatePath("/admin/bookings");
+  const revalidate = () => {
+    revalidatePath("/account", "layout");
+    revalidatePath("/studio");
+    revalidatePath("/studio/requests");
+    revalidatePath("/admin/bookings");
+  };
 
-  return { ok: true, id: result.id, refCode: result.ref_code, total: result.total_pkr, status: result.status };
+  if (booking.status === "paid" || booking.total_pkr <= 0) {
+    revalidate();
+    return { ok: true, paid: true, id: booking.id, refCode: booking.ref_code, total: booking.total_pkr, status: "paid" };
+  }
+
+  const fees = await getBookingFees();
+  const admin = createAdminClient();
+
+  // Test mode: confirm the order straight away without a real charge.
+  if (fees.testPayments) {
+    const tracker = `test-${booking.id}`;
+    const { error: attachError } = await admin.rpc("booking_attach_tracker", {
+      p_booking: booking.id,
+      p_tracker: tracker,
+    });
+    if (!attachError) {
+      const { error: confirmError } = await admin.rpc("booking_payment_succeeded", {
+        p_tracker: tracker,
+        p_amount_paisa: booking.total_pkr * 100,
+        p_raw: { source: "test_mode" },
+      });
+      if (confirmError) console.error("placeOrderAction: test confirm failed", confirmError);
+      revalidate();
+      return { ok: true, paid: true, id: booking.id, refCode: booking.ref_code, total: booking.total_pkr, status: "paid" };
+    }
+    console.error("placeOrderAction: test attach failed", attachError);
+  }
+
+  if (!isSafepayConfigured()) {
+    return { ok: false, error: "Online payments aren't set up yet. Please try again later." };
+  }
+
+  const origin = siteUrl();
+  try {
+    const session = await getProvider("safepay").createCheckout({
+      bookingId: booking.id,
+      chargedPkr: booking.total_pkr,
+      returnUrl: `${origin}/account/payment/return?booking=${booking.id}`,
+      cancelUrl: `${origin}/account/orders/${booking.id}?payment=cancelled`,
+    });
+
+    const { error: attachError } = await admin.rpc("booking_attach_tracker", {
+      p_booking: booking.id,
+      p_tracker: session.providerRef,
+    });
+    if (attachError) throw attachError;
+
+    revalidate();
+    return { ok: true, paid: false, redirectUrl: session.redirectUrl };
+  } catch (err) {
+    console.error("placeOrderAction: Safepay checkout failed", err);
+    return { ok: false, error: "We couldn't reach the payment page. Please try again in a moment." };
+  }
+}
+
+/** Polled by the payment return page while Safepay confirms the payment. */
+export async function refreshBookingPaymentAction(bookingId: string): Promise<BookingPaymentOutcome> {
+  const outcome = await confirmBookingPayment(bookingId);
+  if (outcome.state === "paid") {
+    revalidatePath("/account", "layout");
+    revalidatePath("/studio/requests");
+    revalidatePath("/admin/bookings");
+  }
+  return outcome;
 }
 
 export type CouponCheck = { ok: true; code: string; percentOff: number; label: string } | { ok: false; error: string };

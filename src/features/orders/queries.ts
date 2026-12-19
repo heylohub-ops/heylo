@@ -62,6 +62,7 @@ export type OrderDetail = OrderSummary & {
   allowPublicShare: boolean;
   subtotalPkr: number;
   customerFeePkr: number;
+  safepayFeePkr: number;
   platformFeePkr: number;
   declineReason: string | null;
   videoUrl: string | null;
@@ -231,6 +232,7 @@ type OrderDetailRow = Omit<OrderListRow, "deliveries" | "reviews" | "talents"> &
   allow_public_share: boolean;
   subtotal_pkr: number;
   customer_fee_pkr: number;
+  safepay_fee_pkr: number;
   platform_fee_pkr: number;
   decline_reason: string | null;
   talents: (NonNullable<OrderListRow["talents"]> & { user_id: string }) | null;
@@ -255,7 +257,7 @@ export async function getOrderDetail(id: string): Promise<OrderDetail | null> {
     supabase
       .from("bookings")
       .select(
-        "id, ref_code, customer_id, status, is_urgent, service_title, recipient_name, from_name, occasion, instructions, is_gift, allow_public_share, subtotal_pkr, customer_fee_pkr, total_pkr, platform_fee_pkr, talent_earnings_pkr, due_at, paid_at, delivered_at, completed_at, closed_at, decline_reason, created_at, talents(id, user_id, display_name, slug, avatar_path, is_verified), profiles!bookings_customer_id_fkey(full_name), occasions(label), deliveries(id, storage_path, is_current), reviews(id, rating, body, reply, replied_at, created_at), booking_events(id, type, from_status, to_status, data, created_at)",
+        "id, ref_code, customer_id, status, is_urgent, service_title, recipient_name, from_name, occasion, instructions, is_gift, allow_public_share, subtotal_pkr, customer_fee_pkr, safepay_fee_pkr, total_pkr, platform_fee_pkr, talent_earnings_pkr, due_at, paid_at, delivered_at, completed_at, closed_at, decline_reason, created_at, talents(id, user_id, display_name, slug, avatar_path, is_verified), profiles!bookings_customer_id_fkey(full_name), occasions(label), deliveries(id, storage_path, is_current), reviews(id, rating, body, reply, replied_at, created_at), booking_events(id, type, from_status, to_status, data, created_at)",
       )
       .eq("id", id)
       .maybeSingle(),
@@ -309,6 +311,7 @@ export async function getOrderDetail(id: string): Promise<OrderDetail | null> {
     allowPublicShare: r.allow_public_share,
     subtotalPkr: r.subtotal_pkr,
     customerFeePkr: r.customer_fee_pkr,
+    safepayFeePkr: r.safepay_fee_pkr ?? 0,
     totalPkr: r.total_pkr,
     platformFeePkr: r.platform_fee_pkr,
     earningsPkr: r.talent_earnings_pkr,

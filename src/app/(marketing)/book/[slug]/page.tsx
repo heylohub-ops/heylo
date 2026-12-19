@@ -19,7 +19,7 @@ import { getPublicTalentProfile, getTalentAvailability } from "@/features/catalo
 import { BookingWizard } from "@/features/booking/components/booking-wizard";
 import { isNewCreator } from "@/features/catalogue/rating";
 import type { BookingTalent } from "@/features/booking/models";
-import { getMyWalletBalance, getWalletFees } from "@/features/wallet/queries";
+import { getBookingFees } from "@/features/booking/queries";
 import { buttonClass } from "@/components/ui/button";
 import { formatServicePrice } from "@/lib/utils";
 
@@ -174,7 +174,7 @@ export default async function BookPage({ params }: BookPageProps) {
         <Container>
           {talent ? (
             <Suspense fallback={<BookingFallback />}>
-              <WalletAwareWizard talent={talent} services={profile.services} />
+              <BookingFeesWizard talent={talent} services={profile.services} />
             </Suspense>
           ) : (
             <NotBookable profile={profile} />
@@ -185,10 +185,9 @@ export default async function BookPage({ params }: BookPageProps) {
   );
 }
 
-/** Reads the visitor's wallet balance (per request), so it must render inside <Suspense>. */
-async function WalletAwareWizard({ talent, services }: { talent: BookingTalent; services: TalentProfile["services"] }) {
-  const [fees, walletBalance] = await Promise.all([getWalletFees(), getMyWalletBalance()]);
-  return <BookingWizard talent={talent} services={services} fees={fees} walletBalance={walletBalance} />;
+async function BookingFeesWizard({ talent, services }: { talent: BookingTalent; services: TalentProfile["services"] }) {
+  const fees = await getBookingFees();
+  return <BookingWizard talent={talent} services={services} fees={fees} />;
 }
 
 function BookingFallback() {

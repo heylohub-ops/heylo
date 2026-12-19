@@ -1,6 +1,6 @@
 "use client";
 
-import { Film, Heart, LayoutDashboard, LifeBuoy, Package, UserRound, Wallet } from "lucide-react";
+import { Film, Heart, LayoutDashboard, LifeBuoy, Package, UserRound } from "lucide-react";
 import { DashboardNav, type DashboardNavLink } from "@/components/shared/dashboard-nav";
 
 const LINKS: readonly DashboardNavLink[] = [
@@ -8,7 +8,6 @@ const LINKS: readonly DashboardNavLink[] = [
   { href: "/account/profile", label: "Profile", tone: "sky", icon: UserRound },
   { href: "/account/orders", label: "Orders", tone: "amber", icon: Package },
   { href: "/account/deliveries", label: "Deliveries", tone: "violet", icon: Film },
-  { href: "/account/wallet", label: "Wallet", tone: "emerald", icon: Wallet, dividerBefore: true },
   { href: "/account/favourites", label: "Favourites", tone: "rose", icon: Heart },
   { href: "/account/support", label: "Support", tone: "violet", icon: LifeBuoy },
 ];

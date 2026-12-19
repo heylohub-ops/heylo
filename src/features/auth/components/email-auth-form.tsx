@@ -210,6 +210,19 @@ export function OtpCodeForm({
 
 function PasswordAuthForm({ next }: { next: string }) {
   const [state, formAction, pending] = useActionState(signIn, undefined);
+
+  // Clear stale form state restored from the browser's back/forward cache (bfcache).
+  // Without this, an old "Invalid email or password" error can linger after
+  // navigating away and back.
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        window.location.reload();
+      }
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
   const errors = state?.fieldErrors ?? {};
   const values = state?.values ?? {};
   const passwordId = "field-password";

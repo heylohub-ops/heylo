@@ -1,6 +1,7 @@
 import { Banknote, CheckCircle2, Clock, Coins, Percent, RotateCcw, Wallet } from "lucide-react";
 import { PAYOUT_METHODS } from "@/features/studio/schemas";
 import { AdminPayoutActions } from "@/features/admin/components/payout-actions";
+import { RetryRefundButton } from "@/features/admin/components/refund-actions";
 import { PageTitle, Panel, formatDate } from "@/features/admin/components/admin-ui";
 import { StatTile } from "@/components/shared/dashboard-ui";
 import { getAdminPaymentsAndPayouts } from "@/features/admin/queries";
@@ -15,7 +16,7 @@ const PAYOUT_STATUS_STYLE: Record<string, string> = {
 };
 
 export default async function AdminPayoutsPage() {
-  const { summary, payouts, payments } = await getAdminPaymentsAndPayouts();
+  const { summary, payouts, payments, pendingRefunds } = await getAdminPaymentsAndPayouts();
 
   return (
     <>
@@ -47,7 +48,7 @@ export default async function AdminPayoutsPage() {
           tone="emerald"
           value={summary.serviceFeesPkr}
           prefix="PKR "
-          note="Customer service fees on paid orders (kept on refunds)"
+          note="HEYLO service fees on paid orders (returned on refunds)"
         />
         <StatTile
           label="Creator earnings"
@@ -144,6 +145,32 @@ export default async function AdminPayoutsPage() {
                 </li>
               );
             })}
+          </ul>
+        )}
+      </Panel>
+
+      <Panel title={`Safepay refunds to send (${pendingRefunds.length})`} className="mt-6">
+        {pendingRefunds.length === 0 ? (
+          <p className="text-sm text-muted">No refunds are waiting. Cancelled and declined paid orders queue one automatically.</p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {pendingRefunds.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                <div>
+                  <p className="font-semibold text-fg">
+                    {r.refCode} <span className="font-mono text-xs text-muted">{r.providerRef ?? "queued"}</span>
+                  </p>
+                  <p className="text-xs text-muted">
+                    Refund to customer: {formatPKR(r.amountPkr)} (paid minus Safepay&apos;s fee and tax) ·{" "}
+                    <span className={cn("capitalize", r.status === "failed" ? "text-red-600 dark:text-red-400" : "text-amber-700 dark:text-amber-300")}>
+                      {r.status}
+                    </span>{" "}
+                    · {formatDate(r.createdAt)}
+                  </p>
+                </div>
+                <RetryRefundButton bookingId={r.bookingId} status={r.status} />
+              </li>
+            ))}
           </ul>
         )}
       </Panel>
