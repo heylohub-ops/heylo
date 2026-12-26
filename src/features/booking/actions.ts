@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/features/auth/queries";
+import { notifyCreatorNewBooking } from "@/features/notifications/booking";
 import { getProvider, isSafepayConfigured, siteUrl } from "@/lib/payments";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -84,6 +85,7 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
   };
 
   if (booking.status === "paid" || booking.total_pkr <= 0) {
+    await notifyCreatorNewBooking(booking.id);
     revalidate();
     return { ok: true, paid: true, id: booking.id, refCode: booking.ref_code, total: booking.total_pkr, status: "paid" };
   }
@@ -104,7 +106,11 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
         p_amount_paisa: booking.total_pkr * 100,
         p_raw: { source: "test_mode" },
       });
-      if (confirmError) console.error("placeOrderAction: test confirm failed", confirmError);
+      if (confirmError) {
+        console.error("placeOrderAction: test confirm failed", confirmError);
+      } else {
+        await notifyCreatorNewBooking(booking.id);
+      }
       revalidate();
       return { ok: true, paid: true, id: booking.id, refCode: booking.ref_code, total: booking.total_pkr, status: "paid" };
     }

@@ -1,5 +1,6 @@
 import "server-only";
 import { getCurrentUser } from "@/features/auth/queries";
+import { notifyCreatorNewBooking } from "@/features/notifications/booking";
 import { getProvider, isSafepayConfigured } from "@/lib/payments";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -67,7 +68,7 @@ export async function confirmBookingPayment(bookingId: string): Promise<BookingP
   }
 
   if (gatewayStatus.state === "succeeded") {
-    const { error } = await admin.rpc("booking_payment_succeeded", {
+    const { data, error } = await admin.rpc("booking_payment_succeeded", {
       p_tracker: charge.provider_ref,
       p_amount_paisa: gatewayStatus.amountPaisa,
       p_raw: { source: "return_page", status: gatewayStatus.raw },
@@ -75,6 +76,10 @@ export async function confirmBookingPayment(bookingId: string): Promise<BookingP
     if (error) {
       console.error("confirmBookingPayment: confirm failed", error);
       return { ...base, state: "pending" };
+    }
+    const rpcResult = data as { booking_id?: string; already?: boolean } | null;
+    if (!rpcResult?.already) {
+      await notifyCreatorNewBooking(rpcResult?.booking_id || bookingId);
     }
     return { ...base, state: "paid" };
   }

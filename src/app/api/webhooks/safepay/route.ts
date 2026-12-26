@@ -1,3 +1,4 @@
+import { notifyCreatorNewBooking } from "@/features/notifications/booking";
 import { getProvider, InvalidSignatureError } from "@/lib/payments";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -81,7 +82,7 @@ export async function POST(request: Request) {
           p_raw: { source: "webhook", event: event.raw },
         });
 
-  const { error } = await rpc;
+  const { data, error } = await rpc;
   if (error) {
     // P0002 unknown tracker (not one of our order payments) and 22023 amount mismatch
     // won't fix themselves on retry: ack them and leave the error on the event row for an
@@ -92,6 +93,13 @@ export async function POST(request: Request) {
     return permanent
       ? Response.json({ received: true, ignored: true })
       : Response.json({ error: "processing failed" }, { status: 500 });
+  }
+
+  if (event.state === "succeeded") {
+    const rpcResult = data as { booking_id?: string; already?: boolean } | null;
+    if (rpcResult?.booking_id && !rpcResult.already) {
+      await notifyCreatorNewBooking(rpcResult.booking_id);
+    }
   }
 
   await markDone();
