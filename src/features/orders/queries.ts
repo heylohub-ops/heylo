@@ -5,7 +5,7 @@ import type { BookingStatus } from "@/features/studio/queries";
 import { createClient } from "@/lib/supabase/server";
 import { publicFileUrl } from "@/lib/supabase/storage";
 
-export const ORDER_FILTERS = ["all", "active", "ready", "completed", "closed"] as const;
+export const ORDER_FILTERS = ["all", "requests", "payment", "active", "ready", "completed", "closed"] as const;
 export type OrderFilter = (typeof ORDER_FILTERS)[number];
 
 export const ORDER_SCOPES = ["placed", "creator"] as const;
@@ -56,6 +56,15 @@ export type OrderReview = {
   createdAt: string;
 };
 
+export type OrderPaymentProof = {
+  method: string | null;
+  transactionId: string | null;
+  status: string;
+  proofUrl: string | null;
+  rejectionReason: string | null;
+  createdAt: string;
+};
+
 export type OrderDetail = OrderSummary & {
   instructions: string;
   isGift: boolean;
@@ -67,6 +76,7 @@ export type OrderDetail = OrderSummary & {
   declineReason: string | null;
   videoUrl: string | null;
   hasDeliveryFile: boolean;
+  paymentProof: OrderPaymentProof | null;
   review: OrderReview | null;
   events: OrderEvent[];
   tickets: { id: string; subject: string; status: string; createdAt: string }[];
@@ -77,7 +87,6 @@ export type OrderDetail = OrderSummary & {
   };
 };
 
-/** PostgREST returns a one-to-one embed (reviews.booking_id is unique) as an object or null, not an array. */
 function toList<T>(value: T | T[] | null | undefined): T[] {
   if (!value) return [];
   return Array.isArray(value) ? value : [value];
@@ -110,19 +119,17 @@ type OrderListRow = {
   profiles: { full_name: string | null } | null;
   occasions: { label: string } | null;
   deliveries: { id: string; is_current: boolean }[];
-  // One-to-one embed (reviews.booking_id is unique): PostgREST returns an object or null.
   reviews: { id: string } | { id: string }[] | null;
 };
 
-const ACTIVE_STATUSES = new Set<BookingStatus>(["pending_payment", "paid", "accepted", "in_progress"]);
-const CLOSED_STATUSES = new Set<BookingStatus>(["declined", "expired", "cancelled", "refunded", "disputed"]);
-
 function matchesFilter(status: BookingStatus, filter: OrderFilter): boolean {
   if (filter === "all") return true;
-  if (filter === "active") return ACTIVE_STATUSES.has(status);
+  if (filter === "requests") return status === "requested";
+  if (filter === "payment") return status === "pending_payment" || status === "payment_under_review";
+  if (filter === "active") return status === "paid" || status === "accepted" || status === "in_progress";
   if (filter === "ready") return status === "delivered";
   if (filter === "completed") return status === "completed";
-  return CLOSED_STATUSES.has(status);
+  return status === "declined" || status === "expired" || status === "cancelled" || status === "refunded" || status === "disputed";
 }
 
 const ORDER_LIST_SELECT =
@@ -162,7 +169,6 @@ export async function getMyOrdersBundle() {
   const userId = await requireUserId("/account/orders");
   const supabase = await createClient();
 
-  // The placed-orders and talent lookups start together; only creators need the second query.
   const [placedRes, talentRes] = await Promise.all([
     supabase.from("bookings").select(ORDER_LIST_SELECT).eq("customer_id", userId).order("created_at", { ascending: false }).limit(150),
     supabase.from("talents").select("id").eq("user_id", userId).maybeSingle(),
@@ -225,6 +231,16 @@ type OrderDetailReviewRow = {
   created_at: string;
 };
 
+type OrderPaymentRow = {
+  id: string;
+  kind: string;
+  method: string | null;
+  provider_ref: string | null;
+  status: string;
+  raw: { proof_path?: unknown; rejection_reason?: unknown } | null;
+  created_at: string;
+};
+
 type OrderDetailRow = Omit<OrderListRow, "deliveries" | "reviews" | "talents"> & {
   customer_id: string;
   instructions: string;
@@ -238,6 +254,7 @@ type OrderDetailRow = Omit<OrderListRow, "deliveries" | "reviews" | "talents"> &
   talents: (NonNullable<OrderListRow["talents"]> & { user_id: string }) | null;
   deliveries: { id: string; storage_path: string; is_current: boolean }[];
   reviews: OrderDetailReviewRow | OrderDetailReviewRow[] | null;
+  payments: OrderPaymentRow[];
   booking_events: {
     id: number;
     type: string;
@@ -257,7 +274,7 @@ export async function getOrderDetail(id: string): Promise<OrderDetail | null> {
     supabase
       .from("bookings")
       .select(
-        "id, ref_code, customer_id, status, is_urgent, service_title, recipient_name, from_name, occasion, instructions, is_gift, allow_public_share, subtotal_pkr, customer_fee_pkr, safepay_fee_pkr, total_pkr, platform_fee_pkr, talent_earnings_pkr, due_at, paid_at, delivered_at, completed_at, closed_at, decline_reason, created_at, talents(id, user_id, display_name, slug, avatar_path, is_verified), profiles!bookings_customer_id_fkey(full_name), occasions(label), deliveries(id, storage_path, is_current), reviews(id, rating, body, reply, replied_at, created_at), booking_events(id, type, from_status, to_status, data, created_at)",
+        "id, ref_code, customer_id, status, is_urgent, service_title, recipient_name, from_name, occasion, instructions, is_gift, allow_public_share, subtotal_pkr, customer_fee_pkr, safepay_fee_pkr, total_pkr, platform_fee_pkr, talent_earnings_pkr, due_at, paid_at, delivered_at, completed_at, closed_at, decline_reason, created_at, talents(id, user_id, display_name, slug, avatar_path, is_verified), profiles!bookings_customer_id_fkey(full_name), occasions(label), deliveries(id, storage_path, is_current), reviews(id, rating, body, reply, replied_at, created_at), payments(id, kind, method, provider_ref, status, raw, created_at), booking_events(id, type, from_status, to_status, data, created_at)",
       )
       .eq("id", id)
       .maybeSingle(),
@@ -277,12 +294,37 @@ export async function getOrderDetail(id: string): Promise<OrderDetail | null> {
   const r = bookingRes.data as unknown as OrderDetailRow | null;
   if (!r) return null;
 
+  const isCustomer = r.customer_id === user.id;
+  const isCreator = Boolean(r.talents?.user_id && r.talents.user_id === user.id);
+  const isAdmin = user.role === "admin";
+
   const currentDelivery = toList(r.deliveries).find((d) => d.is_current);
   let videoUrl: string | null = null;
   if (currentDelivery) {
     const signed = await supabase.storage.from("deliveries").createSignedUrl(currentDelivery.storage_path, 3600);
     if (signed.error) console.error("getOrderDetail createSignedUrl failed", signed.error);
     videoUrl = signed.data?.signedUrl ?? null;
+  }
+
+  const latestCharge = [...(r.payments ?? [])]
+    .filter((p) => p.kind === "charge")
+    .sort((a, b) => (a.created_at > b.created_at ? -1 : 1))[0];
+  let paymentProof: OrderPaymentProof | null = null;
+  if (latestCharge && (isCustomer || isAdmin)) {
+    const proofPath = typeof latestCharge.raw?.proof_path === "string" ? latestCharge.raw.proof_path : null;
+    let proofUrl: string | null = null;
+    if (proofPath) {
+      const signedProof = await supabase.storage.from("payment-proofs").createSignedUrl(proofPath, 3600);
+      proofUrl = signedProof.data?.signedUrl ?? null;
+    }
+    paymentProof = {
+      method: latestCharge.method,
+      transactionId: latestCharge.provider_ref,
+      status: latestCharge.status,
+      proofUrl,
+      rejectionReason: typeof latestCharge.raw?.rejection_reason === "string" ? latestCharge.raw.rejection_reason : null,
+      createdAt: latestCharge.created_at,
+    };
   }
 
   const firstReview = toList(r.reviews)[0];
@@ -332,6 +374,7 @@ export async function getOrderDetail(id: string): Promise<OrderDetail | null> {
     talentVerified: Boolean(r.talents?.is_verified),
     customerName: r.profiles?.full_name ?? null,
     videoUrl,
+    paymentProof,
     review: firstReview
       ? {
           id: firstReview.id,
@@ -349,10 +392,6 @@ export async function getOrderDetail(id: string): Promise<OrderDetail | null> {
       status: t.status,
       createdAt: t.created_at,
     })),
-    viewer: {
-      isCustomer: r.customer_id === user.id,
-      isCreator: Boolean(r.talents?.user_id && r.talents.user_id === user.id),
-      isAdmin: user.role === "admin",
-    },
+    viewer: { isCustomer, isCreator, isAdmin },
   };
 }

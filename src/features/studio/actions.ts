@@ -3,6 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { TALENTS_TAG } from "@/features/catalogue/queries";
 import { toFieldErrors, type FormState } from "@/features/auth/schemas";
+import { notifyCustomerRequestDecision } from "@/features/notifications/booking";
 import { createClient } from "@/lib/supabase/server";
 import { z } from "zod";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_SAMPLES, MAX_SAMPLE_BYTES, MAX_VIDEO_BYTES, SAMPLE_TYPES, VIDEO_TYPES, couponSchema, payoutAccountSchema, payoutRequestSchema, profileSchema, replySchema, respondSchema, serviceSchema, ticketSchema } from "./schemas";
@@ -223,9 +224,10 @@ export async function respondToBooking(_prev: FormState, formData: FormData): Pr
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid request." };
 
   const supabase = await createClient();
+  const accepted = parsed.data.decision === "accept";
   const { error } = await supabase.rpc("talent_respond_to_booking", {
     p_booking_id: parsed.data.bookingId,
-    p_accept: parsed.data.decision === "accept",
+    p_accept: accepted,
     p_reason: parsed.data.reason || null,
   });
   if (error) {
@@ -233,13 +235,36 @@ export async function respondToBooking(_prev: FormState, formData: FormData): Pr
     return { error: friendlyRpcError(error) };
   }
 
+  await notifyCustomerRequestDecision(parsed.data.bookingId, accepted, parsed.data.reason);
+
   revalidatePath("/studio", "layout");
+  revalidatePath("/account", "layout");
+  revalidatePath(`/account/orders/${parsed.data.bookingId}`);
+  revalidatePath("/admin/bookings");
   return {
-    message:
-      parsed.data.decision === "accept"
-        ? "Accepted. Record your video and upload it."
-        : "Request declined.",
+    message: accepted
+      ? "Request accepted! The customer has been notified to complete payment."
+      : "Request rejected. The customer has been notified.",
   };
+}
+
+/** Marks one or all unread in-app notifications for the signed-in talent as read. */
+export async function markStudioNotificationsRead(notificationId?: string): Promise<void> {
+  const talent = await requireTalent("/studio");
+  if (isPreviewTalentId(talent.id)) return;
+  const supabase = await createClient();
+  const now = new Date().toISOString();
+  const query = supabase
+    .from("notifications")
+    .update({ read_at: now })
+    .eq("user_id", talent.userId)
+    .is("read_at", null);
+  if (notificationId) {
+    await query.eq("id", notificationId);
+  } else {
+    await query;
+  }
+  revalidatePath("/studio", "layout");
 }
 
 type PrepareResult = { error: string } | { path: string; token: string };

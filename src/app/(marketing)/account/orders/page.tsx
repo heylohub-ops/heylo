@@ -28,18 +28,20 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const [{ placedOrders, creatorOrders, isCreator }, favourites] = await Promise.all([getMyOrdersBundle(), getMyFavoriteTalents()]);
   const fromFavourites = favourites.length > 0;
   const suggestions: Talent[] = (fromFavourites ? favourites : await getPublicTalents()).slice(0, 4);
-  const inProgress = placedOrders.filter((o) => ["pending_payment", "paid", "accepted", "in_progress"].includes(o.status)).length;
+  const inProgress = placedOrders.filter((o) =>
+    ["requested", "pending_payment", "payment_under_review", "paid", "accepted", "in_progress"].includes(o.status),
+  ).length;
 
   return (
     <>
       <PageBanner
-        title="Orders"
-        subtitle="Book a new personalised video, or follow every request you've placed."
+        title="Requests & Orders"
+        subtitle="Send a request to a creator, upload payment proof after approval, and watch your deliveries."
         icon={Package}
         tone="amber"
         facts={[
           { label: "In progress", value: inProgress },
-          { label: "All orders", value: placedOrders.length },
+          { label: "All requests", value: placedOrders.length },
         ]}
       />
 

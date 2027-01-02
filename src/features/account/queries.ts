@@ -7,7 +7,7 @@ import { getMyOrdersBundle, type OrderSummary } from "@/features/orders/queries"
 import type { BookingStatus } from "@/features/studio/queries";
 import { createClient } from "@/lib/supabase/server";
 
-export const ON_THE_WAY_STATUSES: BookingStatus[] = ["pending_payment", "paid", "accepted", "in_progress"];
+export const ON_THE_WAY_STATUSES: BookingStatus[] = ["requested", "pending_payment", "payment_under_review", "paid", "accepted", "in_progress"];
 export const CLOSED_STATUSES: BookingStatus[] = ["declined", "expired", "cancelled", "refunded", "disputed"];
 /** Orders whose money actually went to a creator (refunds and unpaid orders don't count as spend). */
 const SPENT_STATUSES = new Set<BookingStatus>(["paid", "accepted", "in_progress", "delivered", "completed", "disputed"]);

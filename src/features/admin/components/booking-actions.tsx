@@ -1,10 +1,81 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import { CheckCircle2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormAlert, inputClass } from "@/components/ui/field";
 import type { BookingStatus } from "@/features/studio/queries";
-import { updateBookingStatus } from "../actions";
+import { reviewPaymentProof, updateBookingStatus } from "../actions";
+
+export function AdminPaymentReviewForm({ bookingId }: { bookingId: string }) {
+  const [state, formAction, pending] = useActionState(reviewPaymentProof, undefined);
+  const [rejecting, setRejecting] = useState(false);
+
+  return (
+    <form action={formAction} className="grid gap-3 rounded-xl border border-sky-500/30 bg-sky-500/5 p-3.5">
+      <input type="hidden" name="bookingId" value={bookingId} />
+
+      {rejecting && (
+        <label className="grid gap-1 text-xs font-medium text-fg">
+          Reason for rejection (shown to the customer)
+          <input
+            type="text"
+            name="reason"
+            maxLength={500}
+            placeholder="e.g. Transaction ID doesn't match or screenshot is unreadable"
+            className={inputClass}
+          />
+        </label>
+      )}
+
+      {state?.error && <FormAlert>{state.error}</FormAlert>}
+      {state?.message && <FormAlert tone="success">{state.message}</FormAlert>}
+
+      <div className="flex flex-wrap gap-2">
+        {!rejecting && (
+          <Button type="submit" name="decision" value="approve" disabled={pending} className="h-8 gap-1.5 px-3 text-xs">
+            <CheckCircle2 className="size-3.5" aria-hidden />
+            {pending ? "Approving…" : "Approve payment"}
+          </Button>
+        )}
+        {rejecting ? (
+          <>
+            <Button
+              type="submit"
+              name="decision"
+              value="reject"
+              variant="outline"
+              disabled={pending}
+              className="h-8 border-red-500/40 px-3 text-xs text-red-600 hover:bg-red-500/10 dark:text-red-400"
+            >
+              {pending ? "Rejecting…" : "Confirm reject"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setRejecting(false)}
+              disabled={pending}
+              className="h-8 px-3 text-xs"
+            >
+              Back
+            </Button>
+          </>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setRejecting(true)}
+            disabled={pending}
+            className="h-8 gap-1.5 border-red-500/40 px-3 text-xs text-red-600 hover:bg-red-500/10 dark:text-red-400"
+          >
+            <XCircle className="size-3.5" aria-hidden />
+            Reject proof
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
 
 export function AdminBookingActions({
   bookingId,
@@ -17,7 +88,7 @@ export function AdminBookingActions({
 
   const canComplete = status === "delivered" || status === "disputed";
   const canDispute = status === "delivered";
-  const canCancel = ["pending_payment", "paid", "accepted", "in_progress"].includes(status);
+  const canCancel = ["requested", "pending_payment", "payment_under_review", "paid", "accepted", "in_progress"].includes(status);
   const canRefund = ["paid", "accepted", "in_progress", "declined", "expired", "cancelled", "disputed"].includes(status);
 
   return (
@@ -40,7 +111,7 @@ export function AdminBookingActions({
         <div className="flex flex-wrap gap-2">
           {canComplete && (
             <Button type="submit" name="action" value="complete" disabled={pending} className="h-8 px-3 text-xs">
-              Mark completed
+              {status === "disputed" ? "Side with creator (Complete)" : "Mark completed"}
             </Button>
           )}
           {canDispute && (
@@ -76,7 +147,11 @@ export function AdminBookingActions({
               disabled={pending}
               className="h-8 border-red-500/40 px-3 text-xs text-red-600 hover:bg-red-500/10 dark:text-red-400"
             >
-              {["paid", "accepted", "in_progress"].includes(status) ? "Cancel & Refund" : "Mark refunded"}
+              {status === "disputed"
+                ? "Side with customer (Mark refunded)"
+                : ["paid", "accepted", "in_progress"].includes(status)
+                  ? "Cancel & Mark refunded"
+                  : "Mark refunded"}
             </Button>
           )}
         </div>

@@ -249,9 +249,13 @@ export async function getUsers({ q, role, page }: { q?: string; role?: string; p
 
 export const ADMIN_BOOKING_FILTERS = [
   "all",
+  "payment_review",
+  "requested",
+  "awaiting_payment",
   "paid",
   "active",
   "delivered",
+  "disputed",
   "completed",
   "declined",
   "overdue",
@@ -266,6 +270,14 @@ export type AdminBookingEvent = {
   toStatus: BookingStatus | null;
   isInternal: boolean;
   note: string | null;
+  createdAt: string;
+};
+
+export type AdminPaymentProof = {
+  method: string | null;
+  transactionId: string | null;
+  status: string;
+  proofUrl: string | null;
   createdAt: string;
 };
 
@@ -299,6 +311,7 @@ export type AdminBooking = {
   talentName: string;
   talentSlug: string;
   videoUrl: string | null;
+  paymentProof: AdminPaymentProof | null;
   events: AdminBookingEvent[];
 };
 
@@ -329,6 +342,15 @@ type AdminBookingRow = {
   talents: { id: string; display_name: string; slug: string } | null;
   occasions: { label: string } | null;
   deliveries: { storage_path: string; is_current: boolean }[];
+  payments: {
+    id: string;
+    kind: string;
+    method: string | null;
+    provider_ref: string | null;
+    status: string;
+    raw: { proof_path?: unknown } | null;
+    created_at: string;
+  }[];
   booking_events: {
     id: number;
     type: string;
@@ -344,13 +366,17 @@ const OPEN_DEADLINE_STATUSES = new Set<BookingStatus>(["paid", "accepted", "in_p
 
 function matchesBookingFilter(b: AdminBooking, filter: AdminBookingFilter): boolean {
   if (filter === "all") return true;
+  if (filter === "payment_review") return b.status === "payment_under_review";
+  if (filter === "requested") return b.status === "requested";
+  if (filter === "awaiting_payment") return b.status === "pending_payment";
   if (filter === "paid") return b.status === "paid";
   if (filter === "active") return b.status === "accepted" || b.status === "in_progress";
   if (filter === "delivered") return b.status === "delivered";
+  if (filter === "disputed") return b.status === "disputed";
   if (filter === "completed") return b.status === "completed";
   if (filter === "declined") return b.status === "declined";
   if (filter === "overdue") return b.isOverdue;
-  return b.status === "cancelled" || b.status === "expired" || b.status === "refunded" || b.status === "disputed";
+  return b.status === "cancelled" || b.status === "expired" || b.status === "refunded";
 }
 
 export async function getAdminBookings(filter: AdminBookingFilter, q?: string) {
@@ -359,7 +385,7 @@ export async function getAdminBookings(filter: AdminBookingFilter, q?: string) {
   const { data, error } = await supabase
     .from("bookings")
     .select(
-      "id, ref_code, status, is_urgent, service_title, recipient_name, from_name, occasion, instructions, total_pkr, subtotal_pkr, customer_fee_pkr, platform_fee_pct, platform_fee_pkr, talent_earnings_pkr, due_at, paid_at, delivered_at, completed_at, closed_at, decline_reason, created_at, profiles!bookings_customer_id_fkey(full_name, email), talents(id, display_name, slug), occasions(label), deliveries(storage_path, is_current), booking_events(id, type, from_status, to_status, is_internal, data, created_at)",
+      "id, ref_code, status, is_urgent, service_title, recipient_name, from_name, occasion, instructions, total_pkr, subtotal_pkr, customer_fee_pkr, platform_fee_pct, platform_fee_pkr, talent_earnings_pkr, due_at, paid_at, delivered_at, completed_at, closed_at, decline_reason, created_at, profiles!bookings_customer_id_fkey(full_name, email), talents(id, display_name, slug), occasions(label), deliveries(storage_path, is_current), payments(id, kind, method, provider_ref, status, raw, created_at), booking_events(id, type, from_status, to_status, is_internal, data, created_at)",
     )
     .order("created_at", { ascending: false })
     .limit(200);
@@ -379,6 +405,26 @@ export async function getAdminBookings(filter: AdminBookingFilter, q?: string) {
       if (currentDelivery) {
         const signed = await supabase.storage.from("deliveries").createSignedUrl(currentDelivery.storage_path, 3600);
         videoUrl = signed.data?.signedUrl ?? null;
+      }
+
+      const latestCharge = [...(r.payments ?? [])]
+        .filter((p) => p.kind === "charge")
+        .sort((a, b) => (a.created_at > b.created_at ? -1 : 1))[0];
+      let paymentProof: AdminPaymentProof | null = null;
+      if (latestCharge) {
+        const proofPath = typeof latestCharge.raw?.proof_path === "string" ? latestCharge.raw.proof_path : null;
+        let proofUrl: string | null = null;
+        if (proofPath) {
+          const signedProof = await supabase.storage.from("payment-proofs").createSignedUrl(proofPath, 3600);
+          proofUrl = signedProof.data?.signedUrl ?? null;
+        }
+        paymentProof = {
+          method: latestCharge.method,
+          transactionId: latestCharge.provider_ref,
+          status: latestCharge.status,
+          proofUrl,
+          createdAt: latestCharge.created_at,
+        };
       }
 
       const isOverdue = Boolean(r.due_at && OPEN_DEADLINE_STATUSES.has(r.status) && new Date(r.due_at).getTime() < nowMs);
@@ -412,6 +458,7 @@ export async function getAdminBookings(filter: AdminBookingFilter, q?: string) {
         talentName: r.talents?.display_name ?? "Creator",
         talentSlug: r.talents?.slug ?? "",
         videoUrl,
+        paymentProof,
         events: [...r.booking_events]
           .sort((a, b) => a.created_at.localeCompare(b.created_at))
           .map((e) => ({
@@ -615,16 +662,10 @@ export async function getAdminPaymentsAndPayouts() {
     .reduce((sum, p) => sum + p.amountPkr, 0);
   const paidOutPkr = payouts.filter((p) => p.status === "paid").reduce((sum, p) => sum + p.amountPkr, 0);
 
-  // Safepay refunds waiting to be sent (or failed and needing a retry).
-  const pendingRefunds = payments.filter(
-    (p) => p.kind === "refund" && p.provider === "safepay" && (p.status === "pending" || p.status === "failed"),
-  );
-
   return {
     summary: { gmvPkr, commissionPkr, serviceFeesPkr, creatorEarningsPkr, pendingPayoutsPkr, paidOutPkr, refundsPkr },
     payouts,
     payments,
-    pendingRefunds,
   };
 }
 
@@ -737,11 +778,16 @@ export type PlatformSettings = {
   platformFeePct: number;
   autoCompleteHours: number;
   disputeWindowHours: number;
-  testPaymentsEnabled: boolean;
   serviceFeePct: number;
-  safepayFeePct: number;
-  safepayFeeFixedPkr: number;
-  safepayFeeTaxPct: number;
+  jazzcashAccountTitle: string;
+  jazzcashAccountNumber: string;
+  easypaisaAccountTitle: string;
+  easypaisaAccountNumber: string;
+  bankName: string;
+  bankAccountTitle: string;
+  bankAccountNumber: string;
+  bankIban: string;
+  manualPaymentNote: string;
   updatedAt: string | null;
 };
 
@@ -750,7 +796,7 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
   const { data, error } = await supabase
     .from("platform_settings")
     .select(
-      "platform_fee_pct, auto_complete_hours, dispute_window_hours, test_payments_enabled, service_fee_pct, safepay_fee_pct, safepay_fee_fixed_pkr, safepay_fee_tax_pct, updated_at",
+      "platform_fee_pct, auto_complete_hours, dispute_window_hours, service_fee_pct, jazzcash_account_title, jazzcash_account_number, easypaisa_account_title, easypaisa_account_number, bank_name, bank_account_title, bank_account_number, bank_iban, manual_payment_note, updated_at",
     )
     .maybeSingle();
   if (error) console.error("getPlatformSettings failed", error);
@@ -759,11 +805,16 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
       platformFeePct: 20,
       autoCompleteHours: 72,
       disputeWindowHours: 72,
-      testPaymentsEnabled: true,
       serviceFeePct: 0,
-      safepayFeePct: 2.9,
-      safepayFeeFixedPkr: 30,
-      safepayFeeTaxPct: 16,
+      jazzcashAccountTitle: "",
+      jazzcashAccountNumber: "",
+      easypaisaAccountTitle: "",
+      easypaisaAccountNumber: "",
+      bankName: "",
+      bankAccountTitle: "",
+      bankAccountNumber: "",
+      bankIban: "",
+      manualPaymentNote: "",
       updatedAt: null,
     };
   }
@@ -771,11 +822,16 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
     platformFeePct: Number(data.platform_fee_pct),
     autoCompleteHours: data.auto_complete_hours,
     disputeWindowHours: data.dispute_window_hours,
-    testPaymentsEnabled: Boolean(data.test_payments_enabled),
     serviceFeePct: Number(data.service_fee_pct ?? 0),
-    safepayFeePct: Number(data.safepay_fee_pct ?? 2.9),
-    safepayFeeFixedPkr: Number(data.safepay_fee_fixed_pkr ?? 30),
-    safepayFeeTaxPct: Number(data.safepay_fee_tax_pct ?? 16),
+    jazzcashAccountTitle: data.jazzcash_account_title ?? "",
+    jazzcashAccountNumber: data.jazzcash_account_number ?? "",
+    easypaisaAccountTitle: data.easypaisa_account_title ?? "",
+    easypaisaAccountNumber: data.easypaisa_account_number ?? "",
+    bankName: data.bank_name ?? "",
+    bankAccountTitle: data.bank_account_title ?? "",
+    bankAccountNumber: data.bank_account_number ?? "",
+    bankIban: data.bank_iban ?? "",
+    manualPaymentNote: data.manual_payment_note ?? "",
     updatedAt: data.updated_at,
   };
 }

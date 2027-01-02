@@ -22,18 +22,18 @@ export function OrderRow({ order, href, aside, className }: { order: OrderSummar
   return (
     <Link
       href={href ?? `/account/orders/${order.id}`}
-      className={cn("group -mx-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-3 text-sm transition hover:bg-surface-2", className)}
+      className={cn("group -mx-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg px-2 py-3 text-sm transition hover:bg-surface-2", className)}
     >
       <CreatorAvatar order={order} />
-      <span className="min-w-0">
+      <span className="min-w-0 flex-1">
         <span className="block truncate font-medium text-fg">{order.talentName}</span>
         <span className="block truncate text-xs text-muted">
           {order.occasionLabel} for {order.recipientName}
         </span>
-        <OrderTracker className="mt-1.5 w-40" variant="mini" order={order} creatorName={order.talentName} />
+        <OrderTracker className="mt-1.5 w-32 sm:w-40" variant="mini" order={order} creatorName={order.talentName} />
       </span>
       <BookingStatusBadge status={order.status} />
-      <span className="ml-auto flex items-center gap-3">
+      <span className="flex shrink-0 items-center gap-2 sm:gap-3">
         {aside}
         <span className="text-muted transition group-hover:translate-x-0.5 group-hover:text-brand" aria-hidden>
           →

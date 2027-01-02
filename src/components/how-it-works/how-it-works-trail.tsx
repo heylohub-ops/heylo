@@ -90,9 +90,9 @@ const STEP_META: StepTheme[] = [
     pillBg: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border-emerald-500/25",
     checkBg: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300",
     bullets: [
-      "Pay effortlessly with JazzCash, easypaisa, Raast or card",
-      "Track every stage live from request sent to recording",
-      "Automatic full refund if a star can't fulfil in time",
+      "Send your request free — pay only once the star accepts",
+      "Pay via JazzCash, Easypaisa or Bank Card & upload receipt",
+      "Full refund protection if your video isn't delivered or fails review",
     ],
     cta: { label: "See instant stars", href: "/browse?instant=1" },
   },
@@ -304,10 +304,9 @@ function StepTwoVisual() {
 }
 
 const PAYMENT_OPTIONS = [
-  { id: "jazzcash", name: "JazzCash", hint: "Instant mobile wallet" },
-  { id: "easypaisa", name: "easypaisa", hint: "Instant mobile wallet" },
-  { id: "raast", name: "Raast", hint: "Zero-fee bank transfer" },
-  { id: "card", name: "Visa / Mastercard", hint: "Local & international" },
+  { id: "jazzcash", name: "JazzCash", hint: "Mobile account transfer" },
+  { id: "easypaisa", name: "Easypaisa", hint: "Mobile account transfer" },
+  { id: "card", name: "Bank Card", hint: "Bank account / IBFT" },
 ] as const;
 
 function StepThreeVisual() {

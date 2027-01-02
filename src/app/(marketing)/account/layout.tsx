@@ -14,8 +14,8 @@ export const metadata: Metadata = {
 export default function AccountLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="studio-bg">
-      <Container className="grid gap-6 py-6 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-10 lg:py-8">
-        <aside className="lg:sticky lg:top-24 lg:self-start">
+      <Container className="grid grid-cols-1 gap-6 py-6 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-10 lg:py-8">
+        <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
           <AccountSidebar
             deliveriesBadge={
               <Suspense fallback={null}>

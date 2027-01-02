@@ -57,6 +57,7 @@ html {
 body {
   background: var(--bg);
   color: var(--fg);
+  overflow-x: clip;
 }
 
 ::selection {
@@ -146,7 +147,9 @@ body {
 
 .legal-prose table {
   margin-top: 1rem;
+  display: block;
   width: 100%;
+  overflow-x: auto;
   border-collapse: collapse;
   font-size: 0.85rem;
 }
@@ -185,6 +188,7 @@ body {
 .studio-bg {
   position: relative;
   isolation: isolate;
+  overflow-x: clip;
   background-color: var(--surface-2);
 }
 .studio-bg::after {

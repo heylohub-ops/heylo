@@ -43,14 +43,14 @@ export function Panel({
 }) {
   const flush = Boolean(className?.split(/\s+/).includes("p-0"));
   return (
-    <Spotlight as="section" className={cn("rounded-2xl border border-border bg-surface/80 p-5 shadow-sm backdrop-blur-sm", className)}>
+    <Spotlight as="section" className={cn("min-w-0 rounded-2xl border border-border bg-surface/80 p-4 shadow-sm backdrop-blur-sm sm:p-5", className)}>
       {(title || action) && (
-        <div className={cn("mb-4 flex items-center justify-between gap-3", flush && "px-5 pt-5")}>
+        <div className={cn("mb-4 flex flex-wrap items-center justify-between gap-2 sm:gap-3", flush && "px-4 pt-4 sm:px-5 sm:pt-5")}>
           {title && <h2 className="text-sm font-semibold text-fg">{title}</h2>}
           {action}
         </div>
       )}
-      <div className="relative">{children}</div>
+      <div className="relative min-w-0">{children}</div>
     </Spotlight>
   );
 }
@@ -202,17 +202,17 @@ export function PageBanner({
       </svg>
       <div className="blob-a pointer-events-none absolute -bottom-16 left-1/3 -z-10 size-48 rounded-full bg-white/20 blur-3xl" />
       <div className="flex flex-wrap items-end justify-between gap-5">
-        <div className="flex items-start gap-4">
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white/20 ring-1 ring-white/30 backdrop-blur">
-            <Icon className="size-6" />
+        <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/20 ring-1 ring-white/30 backdrop-blur sm:size-12">
+            <Icon className="size-5 sm:size-6" />
           </span>
-          <div>
-            <h1 className="text-2xl font-semibold leading-tight tracking-tight">{title}</h1>
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold leading-tight tracking-tight sm:text-2xl">{title}</h1>
             {subtitle && <p className="mt-1 max-w-md text-sm text-white/85">{subtitle}</p>}
           </div>
         </div>
         {facts && (
-          <dl className="flex gap-2">
+          <dl className="flex flex-wrap gap-2">
             {facts.map((f) => (
               <div key={f.label} className="min-w-20 rounded-xl bg-white/15 px-3 py-2 ring-1 ring-white/20 backdrop-blur">
                 <dd className="text-lg font-semibold leading-none tabular-nums">{f.value}</dd>

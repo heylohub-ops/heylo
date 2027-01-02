@@ -1,38 +1,26 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { siteUrl } from "@/lib/payments";
+import { siteUrl } from "@/lib/site";
 import { isEmailConfigured, sendEmail } from "@/lib/email/resend";
-import { buildNewBookingEmail } from "@/lib/email/templates/new-booking";
+import {
+  buildNewRequestTalentEmail,
+  buildPaymentApprovedCustomerEmail,
+  buildPaymentApprovedTalentEmail,
+  buildPaymentRejectedCustomerEmail,
+  buildPaymentSubmittedCustomerEmail,
+  buildRequestAcceptedCustomerEmail,
+  buildRequestPlacedCustomerEmail,
+  buildRequestRejectedCustomerEmail,
+  type BookingEmailContext,
+} from "@/lib/email/templates/booking-emails";
 
-const EVENT_TYPE = "creator_order_email";
-
-interface BookingNotificationRow {
+interface LoadedBooking {
   id: string;
-  ref_code: string;
   status: string;
-  service_title: string;
-  service_kind: string;
-  is_urgent: boolean;
-  delivery_minutes: number;
-  recipient_name: string;
-  from_name: string | null;
-  instructions: string;
-  is_gift: boolean;
-  talent_earnings_pkr: number;
-  due_at: string | null;
-  occasion: string;
-  occasions: { label: string } | { label: string }[] | null;
-  talents: {
-    id: string;
-    display_name: string;
-    user_id: string;
-    profiles: { email: string | null; full_name: string | null } | { email: string | null; full_name: string | null }[] | null;
-  } | {
-    id: string;
-    display_name: string;
-    user_id: string;
-    profiles: { email: string | null; full_name: string | null } | { email: string | null; full_name: string | null }[] | null;
-  }[] | null;
+  totalPkr: number;
+  creatorEmail: string | null;
+  customerEmail: string | null;
+  ctx: BookingEmailContext;
 }
 
 function firstOrNull<T>(value: T | T[] | null | undefined): T | null {
@@ -40,116 +28,265 @@ function firstOrNull<T>(value: T | T[] | null | undefined): T | null {
   return Array.isArray(value) ? (value[0] ?? null) : value;
 }
 
-/**
- * Emails the creator once a booking reaches `paid`. Safe to call from webhooks,
- * return pages, and free/test checkout actions: never throws and deduplicates
- * via `booking_events` plus Resend's Idempotency-Key.
- */
-export async function notifyCreatorNewBooking(bookingId: string): Promise<void> {
-  if (!isEmailConfigured()) {
-    console.warn("notifyCreatorNewBooking: RESEND_API_KEY not set; skipping creator email", {
+async function loadBooking(bookingId: string): Promise<LoadedBooking | null> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("bookings")
+    .select(
+      "id, ref_code, status, service_title, service_kind, is_urgent, delivery_minutes, recipient_name, from_name, instructions, is_gift, total_pkr, talent_earnings_pkr, due_at, occasion, occasions(label), customer:profiles!bookings_customer_id_fkey(email, full_name), talents!inner(id, display_name, user_id, profiles!talents_user_id_fkey(email, full_name))",
+    )
+    .eq("id", bookingId)
+    .maybeSingle();
+
+  if (error || !data) {
+    console.error("notifications: failed to load booking", {
       bookingId,
+      error: error?.message ?? "not found",
     });
-    return;
+    return null;
   }
 
-  try {
-    const admin = createAdminClient();
+  const row = data as unknown as {
+    id: string;
+    ref_code: string;
+    status: string;
+    service_title: string;
+    service_kind: string;
+    is_urgent: boolean;
+    delivery_minutes: number;
+    recipient_name: string;
+    from_name: string | null;
+    instructions: string;
+    is_gift: boolean;
+    total_pkr: number;
+    talent_earnings_pkr: number;
+    due_at: string | null;
+    occasion: string;
+    occasions: { label: string } | { label: string }[] | null;
+    customer: { email: string | null; full_name: string | null } | { email: string | null; full_name: string | null }[] | null;
+    talents: {
+      display_name: string;
+      profiles: { email: string | null; full_name: string | null } | { email: string | null; full_name: string | null }[] | null;
+    } | {
+      display_name: string;
+      profiles: { email: string | null; full_name: string | null } | { email: string | null; full_name: string | null }[] | null;
+    }[] | null;
+  };
 
-    // Fast deduplication check in case webhook + return page race closely.
-    const { data: existingEvent } = await admin
-      .from("booking_events")
-      .select("id")
-      .eq("booking_id", bookingId)
-      .eq("type", EVENT_TYPE)
-      .limit(1)
-      .maybeSingle();
+  const talent = firstOrNull(row.talents);
+  const talentProfile = firstOrNull(talent?.profiles);
+  const customerProfile = firstOrNull(row.customer);
+  const occasionObj = firstOrNull(row.occasions);
 
-    if (existingEvent) return;
-
-    const { data: booking, error } = await admin
-      .from("bookings")
-      .select(
-        "id, ref_code, status, service_title, service_kind, is_urgent, delivery_minutes, recipient_name, from_name, instructions, is_gift, talent_earnings_pkr, due_at, occasion, occasions(label), talents!inner(id, display_name, user_id, profiles!talents_user_id_fkey(email, full_name))",
-      )
-      .eq("id", bookingId)
-      .maybeSingle();
-
-    if (error || !booking) {
-      console.error("notifyCreatorNewBooking: failed to load booking", {
-        bookingId,
-        error: error?.message ?? "not found",
-      });
-      return;
-    }
-
-    const row = booking as unknown as BookingNotificationRow;
-    if (row.status !== "paid") {
-      // e.g. a late payment on an already expired/cancelled order moves straight to `refunded`.
-      return;
-    }
-
-    const talent = firstOrNull(row.talents);
-    const profile = firstOrNull(talent?.profiles);
-    const creatorEmail = profile?.email?.trim();
-    if (!creatorEmail) {
-      console.error("notifyCreatorNewBooking: creator profile has no email", {
-        bookingId,
-        talentId: talent?.id,
-      });
-      return;
-    }
-
-    const occasionObj = firstOrNull(row.occasions);
-    const occasionLabel = occasionObj?.label || row.occasion.replace(/_/g, " ");
-    const creatorName = talent?.display_name || profile?.full_name || "Creator";
-    const requestsUrl = `${siteUrl()}/studio/requests`;
-
-    const email = buildNewBookingEmail({
-      creatorName,
+  return {
+    id: row.id,
+    status: row.status,
+    totalPkr: row.total_pkr,
+    creatorEmail: talentProfile?.email?.trim() || null,
+    customerEmail: customerProfile?.email?.trim() || null,
+    ctx: {
       refCode: row.ref_code,
+      creatorName: talent?.display_name || talentProfile?.full_name || "Creator",
+      customerName: customerProfile?.full_name || row.from_name || "A customer",
       serviceTitle: row.service_title,
       serviceKind: row.service_kind,
       isUrgent: row.is_urgent,
       deliveryMinutes: row.delivery_minutes,
       recipientName: row.recipient_name,
       fromName: row.from_name,
-      occasionLabel,
+      occasionLabel: occasionObj?.label || row.occasion.replace(/_/g, " "),
       instructions: row.instructions,
       isGift: row.is_gift,
+      totalPkr: row.total_pkr,
       earningsPkr: row.talent_earnings_pkr,
       dueAtIso: row.due_at,
-      requestsUrl,
-    });
+    },
+  };
+}
 
-    const result = await sendEmail({
-      to: creatorEmail,
+async function logEmailEvent(bookingId: string, type: string, data: Record<string, unknown>) {
+  const admin = createAdminClient();
+  const { error } = await admin.from("booking_events").insert({
+    booking_id: bookingId,
+    actor_id: null,
+    type,
+    is_internal: true,
+    data,
+  });
+  if (error) console.error(`notifications: failed to log ${type}`, { bookingId, error: error.message });
+}
+
+/** Sends initial order-request emails to BOTH the creator and the customer. */
+export async function notifyOrderRequestPlaced(bookingId: string): Promise<void> {
+  if (!isEmailConfigured()) return;
+  try {
+    const loaded = await loadBooking(bookingId);
+    if (!loaded) return;
+
+    const origin = siteUrl();
+    const tasks: Promise<void>[] = [];
+
+    if (loaded.creatorEmail) {
+      const email = buildNewRequestTalentEmail(loaded.ctx, `${origin}/studio/requests`);
+      tasks.push(
+        sendEmail({
+          to: loaded.creatorEmail,
+          subject: email.subject,
+          html: email.html,
+          text: email.text,
+          idempotencyKey: `request-talent/${loaded.id}`,
+        }).then(async (res) => {
+          if (res.ok) await logEmailEvent(loaded.id, "creator_request_email", { to: loaded.creatorEmail, resend_id: res.id });
+        }),
+      );
+    }
+
+    if (loaded.customerEmail) {
+      const email = buildRequestPlacedCustomerEmail(loaded.ctx, `${origin}/account/orders/${loaded.id}`);
+      tasks.push(
+        sendEmail({
+          to: loaded.customerEmail,
+          subject: email.subject,
+          html: email.html,
+          text: email.text,
+          idempotencyKey: `request-customer/${loaded.id}`,
+        }).then(async (res) => {
+          if (res.ok) await logEmailEvent(loaded.id, "customer_request_email", { to: loaded.customerEmail, resend_id: res.id });
+        }),
+      );
+    }
+
+    await Promise.all(tasks);
+  } catch (err) {
+    console.error("notifyOrderRequestPlaced failed", { bookingId, error: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+/** Emails the customer when the creator accepts or rejects their order request. */
+export async function notifyCustomerRequestDecision(
+  bookingId: string,
+  accepted: boolean,
+  reason?: string | null,
+): Promise<void> {
+  if (!isEmailConfigured()) return;
+  try {
+    const loaded = await loadBooking(bookingId);
+    if (!loaded?.customerEmail) return;
+
+    const orderUrl = `${siteUrl()}/account/orders/${loaded.id}`;
+    const email = accepted
+      ? buildRequestAcceptedCustomerEmail(loaded.ctx, orderUrl, loaded.status === "pending_payment")
+      : buildRequestRejectedCustomerEmail(loaded.ctx, orderUrl, reason?.trim() || null);
+
+    const res = await sendEmail({
+      to: loaded.customerEmail,
       subject: email.subject,
       html: email.html,
       text: email.text,
-      idempotencyKey: `new-booking/${row.id}`,
+      idempotencyKey: `decision-customer/${loaded.id}/${accepted ? "accept" : "reject"}`,
     });
-
-    if (!result.ok) return;
-
-    const { error: eventError } = await admin.from("booking_events").insert({
-      booking_id: row.id,
-      actor_id: null,
-      type: EVENT_TYPE,
-      is_internal: true,
-      data: { to: creatorEmail, resend_id: result.id },
-    });
-
-    if (eventError) {
-      console.error("notifyCreatorNewBooking: failed to log booking_event", {
-        bookingId,
-        error: eventError.message,
+    if (res.ok) {
+      await logEmailEvent(loaded.id, accepted ? "customer_accepted_email" : "customer_rejected_email", {
+        to: loaded.customerEmail,
+        resend_id: res.id,
       });
     }
   } catch (err) {
-    console.error("notifyCreatorNewBooking: unexpected error", {
-      bookingId,
-      error: err instanceof Error ? err.message : String(err),
+    console.error("notifyCustomerRequestDecision failed", { bookingId, error: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+/** Emails the customer confirming their payment screenshot & transaction ID are under admin review. */
+export async function notifyCustomerPaymentSubmitted(
+  bookingId: string,
+  methodLabel: string,
+  transactionId: string,
+): Promise<void> {
+  if (!isEmailConfigured()) return;
+  try {
+    const loaded = await loadBooking(bookingId);
+    if (!loaded?.customerEmail) return;
+
+    const orderUrl = `${siteUrl()}/account/orders/${loaded.id}`;
+    const email = buildPaymentSubmittedCustomerEmail(loaded.ctx, orderUrl, methodLabel, transactionId);
+
+    const res = await sendEmail({
+      to: loaded.customerEmail,
+      subject: email.subject,
+      html: email.html,
+      text: email.text,
     });
+    if (res.ok) {
+      await logEmailEvent(loaded.id, "customer_payment_submitted_email", {
+        to: loaded.customerEmail,
+        resend_id: res.id,
+      });
+    }
+  } catch (err) {
+    console.error("notifyCustomerPaymentSubmitted failed", { bookingId, error: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+/** Emails the customer (and creator on approval) when admin approves or rejects payment proof. */
+export async function notifyPaymentReviewResult(
+  bookingId: string,
+  approved: boolean,
+  reason?: string | null,
+): Promise<void> {
+  if (!isEmailConfigured()) return;
+  try {
+    const loaded = await loadBooking(bookingId);
+    if (!loaded) return;
+
+    const origin = siteUrl();
+    const tasks: Promise<void>[] = [];
+
+    if (loaded.customerEmail) {
+      const orderUrl = `${origin}/account/orders/${loaded.id}`;
+      const email = approved
+        ? buildPaymentApprovedCustomerEmail(loaded.ctx, orderUrl)
+        : buildPaymentRejectedCustomerEmail(loaded.ctx, orderUrl, reason?.trim() || null);
+
+      tasks.push(
+        sendEmail({
+          to: loaded.customerEmail,
+          subject: email.subject,
+          html: email.html,
+          text: email.text,
+          ...(approved ? { idempotencyKey: `payment-approved-customer/${loaded.id}` } : {}),
+        }).then(async (res) => {
+          if (res.ok) {
+            await logEmailEvent(loaded.id, approved ? "customer_payment_approved_email" : "customer_payment_rejected_email", {
+              to: loaded.customerEmail,
+              resend_id: res.id,
+            });
+          }
+        }),
+      );
+    }
+
+    if (approved && loaded.creatorEmail) {
+      const email = buildPaymentApprovedTalentEmail(loaded.ctx, `${origin}/studio/deliveries`);
+      tasks.push(
+        sendEmail({
+          to: loaded.creatorEmail,
+          subject: email.subject,
+          html: email.html,
+          text: email.text,
+          idempotencyKey: `payment-approved-talent/${loaded.id}`,
+        }).then(async (res) => {
+          if (res.ok) {
+            await logEmailEvent(loaded.id, "creator_payment_approved_email", {
+              to: loaded.creatorEmail,
+              resend_id: res.id,
+            });
+          }
+        }),
+      );
+    }
+
+    await Promise.all(tasks);
+  } catch (err) {
+    console.error("notifyPaymentReviewResult failed", { bookingId, error: err instanceof Error ? err.message : String(err) });
   }
 }

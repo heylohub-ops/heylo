@@ -4,8 +4,10 @@ import { cn, formatPKR } from "@/lib/utils";
 import type { BookingStatus, StudioBooking } from "../queries";
 
 const STATUS_LABEL: Record<BookingStatus, string> = {
-  pending_payment: "Awaiting payment",
-  paid: "New",
+  requested: "New request",
+  pending_payment: "Pay now",
+  payment_under_review: "Verifying payment",
+  paid: "Paid · To record",
   accepted: "To record",
   in_progress: "In progress",
   delivered: "Delivered",
@@ -14,11 +16,14 @@ const STATUS_LABEL: Record<BookingStatus, string> = {
   expired: "Expired",
   cancelled: "Cancelled",
   refunded: "Refunded",
-  disputed: "Disputed",
+  disputed: "Reported",
 };
 
 const STATUS_STYLE: Partial<Record<BookingStatus, string>> = {
-  paid: "border-brand/40 bg-brand-soft text-brand",
+  requested: "border-brand/40 bg-brand-soft text-brand",
+  pending_payment: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+  payment_under_review: "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+  paid: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
   accepted: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
   in_progress: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
   delivered: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",

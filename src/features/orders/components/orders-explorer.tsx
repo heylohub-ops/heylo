@@ -13,25 +13,26 @@ import type { BookingStatus } from "@/features/studio/queries";
 import { cn, formatPKR } from "@/lib/utils";
 import type { OrderFilter, OrderScope, OrderSummary } from "../queries";
 
-const FILTERS: OrderFilter[] = ["all", "active", "ready", "completed", "closed"];
+const FILTERS: OrderFilter[] = ["all", "requests", "payment", "active", "ready", "completed", "closed"];
 
 const FILTER_LABEL: Record<OrderFilter, string> = {
   all: "All",
-  active: "In progress",
+  requests: "Pending approval",
+  payment: "Payment",
+  active: "Recording",
   ready: "Ready to watch",
   completed: "Completed",
-  closed: "Declined / Closed",
+  closed: "Rejected / Closed",
 };
-
-const ACTIVE_STATUSES = new Set<BookingStatus>(["pending_payment", "paid", "accepted", "in_progress"]);
-const CLOSED_STATUSES = new Set<BookingStatus>(["declined", "expired", "cancelled", "refunded", "disputed"]);
 
 function matchesFilter(status: BookingStatus, filter: OrderFilter): boolean {
   if (filter === "all") return true;
-  if (filter === "active") return ACTIVE_STATUSES.has(status);
+  if (filter === "requests") return status === "requested";
+  if (filter === "payment") return status === "pending_payment" || status === "payment_under_review";
+  if (filter === "active") return status === "paid" || status === "accepted" || status === "in_progress";
   if (filter === "ready") return status === "delivered";
   if (filter === "completed") return status === "completed";
-  return CLOSED_STATUSES.has(status);
+  return status === "declined" || status === "expired" || status === "cancelled" || status === "refunded" || status === "disputed";
 }
 
 function buildOrdersUrl(filter: OrderFilter, q: string, scope: OrderScope) {
@@ -93,7 +94,7 @@ export function OrdersExplorer({
         )
       : all;
 
-    const c: Record<OrderFilter, number> = { all: 0, active: 0, ready: 0, completed: 0, closed: 0 };
+    const c: Record<OrderFilter, number> = { all: 0, requests: 0, payment: 0, active: 0, ready: 0, completed: 0, closed: 0 };
     for (const item of searched) {
       for (const f of FILTERS) {
         if (matchesFilter(item.status, f)) c[f] += 1;
@@ -217,11 +218,14 @@ export function OrdersExplorer({
 function statusSubtitle(order: OrderSummary): string {
   if (order.status === "completed") return `Completed ${formatDate(order.completedAt ?? order.deliveredAt ?? order.createdAt)}`;
   if (order.status === "delivered") return `Delivered ${formatDate(order.deliveredAt ?? order.createdAt)}`;
-  if (order.status === "declined") return `Declined ${formatDate(order.closedAt ?? order.createdAt)}`;
+  if (order.status === "payment_under_review") return `Payment proof submitted · Under admin review`;
+  if (order.status === "pending_payment") return `Approved — awaiting your payment screenshot`;
+  if (order.status === "requested") return `Requested ${formatDate(order.createdAt)} · waiting for creator`;
+  if (order.status === "declined") return `Rejected ${formatDate(order.closedAt ?? order.createdAt)}`;
   if (order.status === "cancelled" || order.status === "expired" || order.status === "refunded") {
     return `Closed ${formatDate(order.closedAt ?? order.createdAt)}`;
   }
-  return `Request placed ${formatDate(order.paidAt ?? order.createdAt)}`;
+  return `Paid ${formatDate(order.paidAt ?? order.createdAt)}`;
 }
 
 function OrderCard({ order, scope }: { order: OrderSummary; scope: OrderScope }) {
@@ -288,6 +292,11 @@ function OrderCard({ order, scope }: { order: OrderSummary; scope: OrderScope })
             <Link href={`/account/orders/${order.id}`} className={buttonClass("primary", "gap-2")}>
               <Film className="size-4" aria-hidden />
               View
+            </Link>
+          ) : scope === "placed" && order.status === "pending_payment" ? (
+            <Link href={`/account/orders/${order.id}#pay`} className={buttonClass("primary", "gap-2")}>
+              <Package className="size-4" aria-hidden />
+              Pay now
             </Link>
           ) : (
             <Link href={`/account/orders/${order.id}`} className={buttonClass("outline", "gap-2")}>

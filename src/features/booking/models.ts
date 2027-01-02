@@ -1,6 +1,6 @@
 import { Cake, Flame, Gift, Heart, Laugh, Lightbulb, Megaphone, Moon, Sparkles, Zap, type LucideIcon } from "lucide-react";
 import type { TalentProfile, TalentService } from "@/data/talent-profile";
-import { safepayChargeTotal, serviceFeeFor } from "@/lib/pricing";
+import { serviceFeeFor } from "@/lib/pricing";
 import type { BookingFees } from "./queries";
 
 /** Longest brief a customer can write for the creator. */
@@ -87,11 +87,9 @@ export type AppliedPromo = { code: string; label: string; percentOff: number };
 
 export type BookingTotals = {
   subtotal: number;
-  /** HEYLO service fee: % + Rs 30 (Rs 50 urgent). Returned to the customer on a refund. */
+  /** HEYLO service fee (% + Rs 30 standard / Rs 50 urgent). */
   fee: number;
   discount: number;
-  /** Safepay fee + tax on that fee, charged to the customer so Safepay's cost stays with them. */
-  safepayFee: number;
   total: number;
 };
 
@@ -99,9 +97,8 @@ export const STANDARD_SERVICE_TAX_PKR = 30;
 export const URGENT_SERVICE_TAX_PKR = 50;
 
 /**
- * Preview of what the customer will pay. Mirrors customer_start_booking() in SQL, which is
- * the source of truth: coupon discount rounded to whole PKR, HEYLO service fee (% + PKR 30
- * standard / PKR 50 urgent), then the Safepay fee and tax grossed up on top.
+ * Preview of the order total. Mirrors customer_start_booking() in SQL, which is the source of truth:
+ * coupon discount rounded to whole PKR, then the HEYLO service fee (% + PKR 30 standard / PKR 50 urgent).
  */
 export function calculateTotals(
   price: number,
@@ -112,11 +109,16 @@ export function calculateTotals(
   const discount = percentOff ? Math.min(price, Math.round((price * percentOff) / 100)) : 0;
   const discountedSubtotal = Math.max(0, price - discount);
   const fee =
-    serviceFeeFor(discountedSubtotal, fees.serviceFeePct) +
-    (isUrgent ? URGENT_SERVICE_TAX_PKR : STANDARD_SERVICE_TAX_PKR);
-  const base = discountedSubtotal + fee;
-  const total = safepayChargeTotal(base, fees);
-  return { subtotal: price, fee, discount, safepayFee: total - base, total };
+    discountedSubtotal === 0
+      ? 0
+      : serviceFeeFor(discountedSubtotal, fees.serviceFeePct) +
+        (isUrgent ? URGENT_SERVICE_TAX_PKR : STANDARD_SERVICE_TAX_PKR);
+  return {
+    subtotal: price,
+    fee,
+    discount,
+    total: discountedSubtotal + fee,
+  };
 }
 
 export function occasionLabel(id: OccasionId | ""): string {

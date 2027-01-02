@@ -260,8 +260,8 @@ const sections: LegalSection[] = [
               <td>Authentication, database and file storage.</td>
             </tr>
             <tr>
-              <td>Payment providers</td>
-              <td>Processes card, wallet, Raast and bank-transfer payments.</td>
+              <td>Payment proof &amp; transfers</td>
+              <td>Transaction IDs and payment screenshots uploaded for admin payment verification and refunds.</td>
             </tr>
             <tr>
               <td>Google</td>

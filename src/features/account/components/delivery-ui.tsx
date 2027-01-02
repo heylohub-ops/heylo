@@ -126,11 +126,11 @@ export function OnTheWayRow({ order }: { order: OrderSummary }) {
 }
 
 const CLOSED_TEXT: Partial<Record<BookingStatus, string>> = {
-  declined: "Declined by the creator",
-  expired: "Expired before it was accepted",
+  declined: "Rejected by the creator",
+  expired: "Expired before completion",
   cancelled: "Cancelled",
   refunded: "Refunded",
-  disputed: "Under review by HEYLO support",
+  disputed: "Reported · under HEYLO review",
 };
 
 export function ClosedRow({ order }: { order: OrderSummary }) {

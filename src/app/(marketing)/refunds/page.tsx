@@ -5,7 +5,7 @@ import { LegalPage, type LegalSection } from "@/features/legal/legal-page";
 
 export const metadata: Metadata = {
   title: "Refund Policy | HEYLO",
-  description: "How cancellations, late deliveries, revisions and Safepay refunds work when you book a personalised video.",
+  description: "How order requests, payment verification, cancellations, revisions and refunds work on HEYLO.",
 };
 
 const sections: LegalSection[] = [
@@ -20,14 +20,15 @@ const sections: LegalSection[] = [
           placed through {legalConfig.productName}.
         </p>
         <p>
-          Orders on {legalConfig.productName} are paid directly through Safepay. The amount you pay at checkout includes
-          the video price, the HEYLO service fee and the Safepay processing fee with the tax on that fee. Refunds are
-          sent back through Safepay to the same card, Raast or mobile wallet account you paid with.
+          Orders on {legalConfig.productName} start as an unpaid request sent to the talent. You only pay after the
+          talent accepts your request, by transferring the total shown (video price and HEYLO service fee) via
+          JazzCash, Easypaisa or Bank Card and submitting your Transaction ID and payment screenshot for admin
+          verification.
         </p>
         <p>
-          Safepay does not return its processing fee or the tax on that fee when an order is refunded. So when an order
-          is refunded, the amount returned to you is what you paid minus Safepay&apos;s fee and tax. HEYLO&apos;s
-          service fee is returned to you as part of the refund.
+          When a verified order is eligible for a full refund (for example if the creator fails to deliver, you cancel
+          before recording begins, or our admin upholds a delivery report), we refund the full amount you paid at
+          checkout, including the HEYLO service fee, directly back to your account.
         </p>
         <p>
           Because every video is made to order, timing matters. We look at whether the talent has accepted the order,
@@ -46,15 +47,15 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          You can cancel free of charge at any time before the talent accepts your request. We send the amount you paid
-          minus Safepay&apos;s fee and tax back through Safepay. HEYLO&apos;s service fee is returned to you.
+          You can cancel your request free of charge at any time before submitting payment. Once a payment proof has
+          been verified, cancellations before recording starts receive a full refund of the amount paid.
         </p>
         <p>
-          If the talent declines your request or does not accept or respond within the response period shown on the
-          platform, we will cancel the order automatically and send the same refund back through Safepay.
+          If the talent rejects your request, no payment is requested or charged. If a verified order misses its response
+          or delivery period, we will cancel it and refund your payment in full.
         </p>
         <p>
-          If you cancel before paying (for example on Safepay&apos;s payment page), nothing is charged.
+          If you cancel before uploading payment details, nothing is charged.
         </p>
       </>
     ),
@@ -70,13 +71,11 @@ const sections: LegalSection[] = [
         </p>
         <ul>
           <li>
-            If the talent has not started work and a cancellation is approved, we will refund the amount you paid minus
-            Safepay&apos;s fee and tax back through Safepay. HEYLO&apos;s service fee is returned to you.
+            If the talent has not started work and a cancellation is approved, we will refund the full amount you paid.
           </li>
           <li>
             If work has started but the video has not been delivered, we may offer a partial refund after considering
             the talent&apos;s time and costs. We will explain the proposed amount before completing the cancellation.
-            Safepay&apos;s fee and tax are still not returned by Safepay.
           </li>
           <li>
             Once the video has been delivered, the order is generally non-refundable except in the situations described
@@ -113,13 +112,11 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          If a talent declines your request, becomes unavailable, cannot complete the order or does not deliver, we will
-          cancel the order and send the amount you paid minus Safepay&apos;s fee and tax back through Safepay.
-          HEYLO&apos;s service fee is returned to you.
+          If a verified order cannot be completed by the talent or is not delivered, we will cancel the order and refund
+          the full amount you paid.
         </p>
         <p>
-          The money goes back to the card, Raast or mobile wallet account you paid with. The time it takes to appear
-          depends on your bank or payment provider.
+          Refunds are sent back via bank transfer, JazzCash or Easypaisa after admin confirmation.
         </p>
       </>
     ),
@@ -164,8 +161,7 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          Except for the Safepay fee and tax described above, which Safepay does not return on any refund, refunds are
-          generally not available where:
+          Refunds are generally not available where:
         </p>
         <ul>
           <li>you simply change your mind after the video has been delivered;</li>
@@ -219,37 +215,27 @@ const sections: LegalSection[] = [
           <li>any supporting screenshots or details.</li>
         </ul>
         <p>
-          We will acknowledge your request and may ask for more information. Once reviewed and approved, eligible
-          refunds are sent through Safepay to the account you paid with.
+          We will acknowledge your report, review the brief and delivered video, and let you know our decision. Approved
+          refunds are sent directly to your JazzCash, Easypaisa or bank account.
         </p>
       </>
     ),
   },
   {
     id: "how-paid",
-    title: "How refunds are paid (Safepay)",
+    title: "How payments & refunds work",
     content: (
       <>
         <p>
-          Money is paid directly to {legalConfig.productName} through Safepay when you place an order (by card, Raast
-          or mobile wallet). Refunds are sent back through Safepay as a full or partial refund of your original payment.
+          You pay {legalConfig.productName} only after a creator accepts your request, using JazzCash, Easypaisa or Bank
+          Card deposit details shown on your order page, along with your Transaction ID and payment screenshot.
         </p>
         <p>
-          Safepay does not charge a separate refund fee, but it keeps the original processing fee and the tax on that
-          fee. That amount is not returned to us, so it is deducted from your refund. The refund you receive is:
+          For eligible full refunds, you receive 100% of the total amount you paid (including the video price and the
+          HEYLO service fee), with no refund fee charged to you.
         </p>
         <p>
-          <strong>Amount you paid − Safepay&apos;s processing fee and tax</strong>
-        </p>
-        <p>
-          Example: you paid PKR 1,102 for a PKR 1,000 video (PKR 30 HEYLO service fee, PKR 62 Safepay fee and PKR 10
-          tax). If the order is cancelled, Safepay keeps PKR 72 and we refund you PKR 1,030. HEYLO&apos;s PKR 30 service
-          fee is returned to you.
-        </p>
-        <p>
-          The time it takes for the refund to appear depends on your bank or payment provider. Some payment methods
-          support only full refunds, or refunds only within a limited time; where a partial refund is not possible, we
-          will tell you before completing the cancellation.
+          The time it takes for the refund to arrive depends on your bank or mobile account provider.
         </p>
       </>
     ),

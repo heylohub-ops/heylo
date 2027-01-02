@@ -7,7 +7,7 @@ import { getMyBookings, requireTalent } from "@/features/studio/queries";
 export default async function StudioDeliveriesPage() {
   const talent = await requireTalent("/studio/deliveries");
   const [toDeliver, delivered] = await Promise.all([
-    getMyBookings(talent.id, ["accepted", "in_progress"]),
+    getMyBookings(talent.id, ["paid", "accepted", "in_progress"]),
     getMyBookings(talent.id, ["delivered", "completed", "disputed"], { withVideos: true }),
   ]);
 

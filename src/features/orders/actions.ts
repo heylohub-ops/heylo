@@ -4,11 +4,100 @@ import { revalidatePath, updateTag } from "next/cache";
 import { TALENTS_TAG } from "@/features/catalogue/queries";
 import { requireUser } from "@/features/auth/queries";
 import { toFieldErrors, type FormState } from "@/features/auth/schemas";
-import { processBookingRefund } from "@/features/booking/checkout";
+import { notifyCustomerPaymentSubmitted } from "@/features/notifications/booking";
 import { createClient } from "@/lib/supabase/server";
-import { cancelOrderSchema, disputeOrderSchema, orderHelpSchema, reviewOrderSchema } from "./schemas";
+import { z } from "zod";
+import {
+  cancelOrderSchema,
+  disputeOrderSchema,
+  orderHelpSchema,
+  reviewOrderSchema,
+  submitPaymentProofSchema,
+} from "./schemas";
 
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "");
+
+const PROOF_TYPES: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+const MAX_PROOF_BYTES = 10 * 1024 * 1024;
+const METHOD_LABELS: Record<"jazzcash" | "easypaisa" | "card", string> = {
+  jazzcash: "JazzCash",
+  easypaisa: "Easypaisa",
+  card: "Bank Card / Bank Transfer",
+};
+
+/** Step 1 of manual payment submission: issue a one-time signed URL into private `payment-proofs`. */
+export async function preparePaymentProofUpload(
+  bookingId: string,
+  mimeType: string,
+  sizeBytes: number,
+): Promise<{ error: string } | { path: string; token: string }> {
+  await requireUser(`/account/orders/${bookingId}`);
+  if (!z.string().uuid().safeParse(bookingId).success) return { error: "Invalid order." };
+  const ext = PROOF_TYPES[mimeType];
+  if (!ext) return { error: "Upload a JPG, PNG, or WebP screenshot." };
+  if (!(sizeBytes > 0) || sizeBytes > MAX_PROOF_BYTES) {
+    return { error: "Screenshot must be 10 MB or smaller." };
+  }
+
+  const supabase = await createClient();
+  const path = `${bookingId}/${crypto.randomUUID()}.${ext}`;
+  const { data, error } = await supabase.storage.from("payment-proofs").createSignedUploadUrl(path);
+  if (error || !data) {
+    console.error("preparePaymentProofUpload failed", error);
+    return { error: "Cannot upload screenshot right now. Please refresh and try again." };
+  }
+  return { path, token: data.token };
+}
+
+/** Step 2: verify transaction ID + uploaded screenshot and move order to `payment_under_review`. */
+export async function submitPaymentProofAction(input: {
+  bookingId: string;
+  method: string;
+  transactionId: string;
+  proofPath: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireUser(`/account/orders/${input.bookingId}`);
+
+  const parsed = submitPaymentProofSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Check your payment details." };
+  }
+
+  const supabase = await createClient();
+  const { data: exists } = await supabase.storage.from("payment-proofs").exists(parsed.data.proofPath);
+  if (!exists) {
+    return { ok: false, error: "Screenshot upload didn't finish. Please upload it again." };
+  }
+
+  const { error } = await supabase.rpc("customer_submit_payment_proof", {
+    p_booking_id: parsed.data.bookingId,
+    p_method: parsed.data.method,
+    p_transaction_id: parsed.data.transactionId,
+    p_proof_path: parsed.data.proofPath,
+  });
+
+  if (error) {
+    console.error("submitPaymentProofAction failed", error);
+    return { ok: false, error: error.message || "Could not submit payment proof." };
+  }
+
+  await notifyCustomerPaymentSubmitted(
+    parsed.data.bookingId,
+    METHOD_LABELS[parsed.data.method],
+    parsed.data.transactionId,
+  );
+
+  revalidatePath("/account", "layout");
+  revalidatePath(`/account/orders/${parsed.data.bookingId}`);
+  revalidatePath("/studio/requests");
+  revalidatePath("/admin/bookings");
+  revalidatePath("/admin/payouts");
+  return { ok: true };
+}
 
 export async function completeOrderAction(bookingId: string): Promise<{ error?: string }> {
   await requireUser(`/account/orders/${bookingId}`);
@@ -38,9 +127,10 @@ export async function disputeOrderAction(_prev: FormState, formData: FormData): 
   if (error) return { error: error.message || "Could not report this issue.", values };
 
   revalidatePath("/account", "layout");
+  revalidatePath("/studio", "layout");
   revalidatePath("/admin/bookings");
   revalidatePath("/admin/support");
-  return { message: "Issue reported. Our team has paused completion and will review this order." };
+  return { message: "Issue reported. Our admin team will review the video against your requirements and decide." };
 }
 
 export async function cancelOrderAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -58,22 +148,11 @@ export async function cancelOrderAction(_prev: FormState, formData: FormData): P
   });
   if (error) return { error: error.message || "Could not cancel this order.", values };
 
-  // A paid Safepay booking queues a refund on cancel (amount paid minus Safepay's fee and tax).
-  // Send it now; if Safepay fails, the admin payouts page shows it for a retry.
-  const refund = await processBookingRefund(parsed.data.bookingId);
-
   revalidatePath("/account", "layout");
+  revalidatePath("/studio", "layout");
   revalidatePath("/studio/requests");
   revalidatePath("/admin/bookings");
-  revalidatePath("/admin/payouts");
-  const nothingToRefund = !refund.ok && refund.error === "No Safepay refund is queued for this booking.";
-  return {
-    message: refund.ok
-      ? `Order cancelled. ${refund.amountPkr ? `A refund of PKR ${refund.amountPkr.toLocaleString("en-PK")} (what you paid minus Safepay's fee and tax) is on its way to your account.` : "No payment was taken."}`
-      : nothingToRefund
-        ? "Order cancelled."
-        : "Order cancelled. Your refund is queued and our team will send it through Safepay.",
-  };
+  return { message: "Request cancelled." };
 }
 
 export async function submitOrderReviewAction(_prev: FormState, formData: FormData): Promise<FormState> {

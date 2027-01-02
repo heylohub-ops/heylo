@@ -10,6 +10,6 @@ export const siteConfig = {
     { label: "How it works", href: "/how-it-works" },
     { label: "For business", href: "/business" },
   ],
-  paymentMethods: ["Visa", "Mastercard", "Bank transfer"],
-  localPaymentMethods: ["JazzCash", "easypaisa", "Raast"],
+  paymentMethods: ["Bank Card"],
+  localPaymentMethods: ["JazzCash", "Easypaisa"],
 } as const;

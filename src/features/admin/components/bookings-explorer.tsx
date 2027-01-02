@@ -6,16 +6,20 @@ import { OrderActivity, OrderTracker } from "@/components/shared/order-tracker";
 import { focusRing } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field";
 import { BookingStatusBadge } from "@/features/studio/components/booking-ui";
-import { AdminBookingActions } from "@/features/admin/components/booking-actions";
+import { AdminBookingActions, AdminPaymentReviewForm } from "@/features/admin/components/booking-actions";
 import { Panel, formatDate } from "@/features/admin/components/admin-ui";
 import type { AdminBooking, AdminBookingFilter } from "@/features/admin/queries";
 import { cn, formatPKR } from "@/lib/utils";
 
 const FILTERS: AdminBookingFilter[] = [
   "all",
+  "payment_review",
+  "requested",
+  "awaiting_payment",
   "paid",
   "active",
   "delivered",
+  "disputed",
   "completed",
   "declined",
   "overdue",
@@ -24,24 +28,32 @@ const FILTERS: AdminBookingFilter[] = [
 
 const FILTER_LABEL: Record<AdminBookingFilter, string> = {
   all: "All",
-  paid: "New (Paid)",
-  active: "In progress",
+  payment_review: "Payment review",
+  requested: "Requests",
+  awaiting_payment: "Awaiting payment",
+  paid: "Paid",
+  active: "Recording",
   delivered: "Delivered",
+  disputed: "Disputed",
   completed: "Completed",
   declined: "Rejected",
   overdue: "Overdue",
-  closed: "Closed / Disputed",
+  closed: "Closed",
 };
 
 function matchesBookingFilter(b: AdminBooking, filter: AdminBookingFilter): boolean {
   if (filter === "all") return true;
+  if (filter === "payment_review") return b.status === "payment_under_review";
+  if (filter === "requested") return b.status === "requested";
+  if (filter === "awaiting_payment") return b.status === "pending_payment";
   if (filter === "paid") return b.status === "paid";
   if (filter === "active") return b.status === "accepted" || b.status === "in_progress";
   if (filter === "delivered") return b.status === "delivered";
+  if (filter === "disputed") return b.status === "disputed";
   if (filter === "completed") return b.status === "completed";
   if (filter === "declined") return b.status === "declined";
   if (filter === "overdue") return b.isOverdue;
-  return b.status === "cancelled" || b.status === "expired" || b.status === "refunded" || b.status === "disputed";
+  return b.status === "cancelled" || b.status === "expired" || b.status === "refunded";
 }
 
 function buildAdminBookingsUrl(filter: AdminBookingFilter, q: string) {
@@ -216,6 +228,49 @@ export function AdminBookingsExplorer({
                   {b.closedAt && <span>Closed: {formatDate(b.closedAt)}</span>}
                   {b.declineReason && <span>Decline reason: {b.declineReason}</span>}
                 </div>
+
+                {b.paymentProof && (
+                  <div className="rounded-xl border border-border bg-surface-2/50 p-3.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-semibold text-fg">
+                        Payment proof ·{" "}
+                        <span className="uppercase">
+                          {b.paymentProof.method === "card" ? "Bank Card / Bank Transfer" : (b.paymentProof.method ?? "manual")}
+                        </span>
+                      </p>
+                      <span className="font-mono font-semibold text-fg">
+                        Tx ID: {b.paymentProof.transactionId ?? "–"}
+                      </span>
+                    </div>
+                    {b.paymentProof.proofUrl && (
+                      <div className="mt-2.5 flex flex-wrap items-start gap-3">
+                        <a
+                          href={b.paymentProof.proofUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block overflow-hidden rounded-lg border border-border bg-surface"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={b.paymentProof.proofUrl}
+                            alt={`Payment proof for ${b.refCode}`}
+                            className="h-36 w-52 object-cover"
+                          />
+                        </a>
+                        <a
+                          href={b.paymentProof.proofUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-semibold text-brand hover:underline"
+                        >
+                          Open full screenshot →
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {b.status === "payment_under_review" && <AdminPaymentReviewForm bookingId={b.id} />}
 
                 {b.videoUrl && (
                   <details className="rounded-lg border border-border bg-surface-2/50 p-3">

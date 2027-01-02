@@ -32,12 +32,12 @@ export default async function SupportPage() {
         facts={[{ label: "Open tickets", value: open }]}
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <Panel title="Send a message">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <Panel title="Send a message" className="min-w-0">
           <SupportTicketForm bookings={bookingOptions} />
         </Panel>
 
-        <Panel title="Your tickets">
+        <Panel title="Your tickets" className="min-w-0">
           {tickets.length === 0 ? (
             <EmptyState title="No tickets yet">Anything you send us will be tracked here.</EmptyState>
           ) : (

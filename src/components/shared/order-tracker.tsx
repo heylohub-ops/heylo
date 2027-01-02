@@ -47,19 +47,21 @@ export type TrackedOrder = {
 export type Countdown = { text: string; overdue: boolean; soon: boolean } | null;
 
 const STAGES: { label: string; icon: LucideIcon }[] = [
-  { label: "Sent", icon: Send },
+  { label: "Requested", icon: Send },
   { label: "Accepted", icon: ThumbsUp },
-  { label: "Recording", icon: Clapperboard },
+  { label: "Paid", icon: Wallet },
   { label: "Delivered", icon: Gift },
   { label: "Completed", icon: PartyPopper },
 ];
 
 /** How many stages are behind an order in each open status. */
 const DONE: Partial<Record<BookingStatus, number>> = {
-  pending_payment: 0,
-  paid: 1,
-  accepted: 2,
-  in_progress: 2,
+  requested: 1,
+  pending_payment: 2,
+  payment_under_review: 2,
+  paid: 3,
+  accepted: 3,
+  in_progress: 3,
   delivered: 4,
   completed: 5,
   disputed: 4,
@@ -67,54 +69,60 @@ const DONE: Partial<Record<BookingStatus, number>> = {
 
 /** Statuses where the journey broke off before the end. */
 const STOPPED: Partial<Record<BookingStatus, { label: string; icon: LucideIcon }>> = {
-  declined: { label: "Declined", icon: X },
+  declined: { label: "Rejected", icon: X },
   expired: { label: "Expired", icon: Hourglass },
   cancelled: { label: "Cancelled", icon: Ban },
   refunded: { label: "Refunded", icon: RotateCcw },
-  disputed: { label: "Under review", icon: ShieldAlert },
+  disputed: { label: "Reported", icon: ShieldAlert },
 };
 
 type Copy = [headline: string, detail: string];
 
 const COPY: Record<Audience, (name: string) => Record<BookingStatus, Copy>> = {
   fan: (name) => ({
-    pending_payment: ["Almost there", "Your request goes out as soon as the payment clears."],
-    paid: [`Your request is with ${name}`, "Waiting for them to say yes."],
-    accepted: [`${name} is in!`, "Request accepted. Recording comes next."],
+    requested: [`Request sent to ${name}`, "Waiting for them to accept or reject your request."],
+    pending_payment: [`${name} accepted your request!`, "Pay via JazzCash, Easypaisa, or Bank Card and upload your payment screenshot."],
+    payment_under_review: ["Payment under review", "Admin is verifying your Transaction ID and payment screenshot."],
+    paid: [`Payment approved · ${name} is recording`, "Your video is queued with the creator now."],
+    accepted: [`${name} is in!`, "Recording comes next."],
     in_progress: [`Lights, camera… ${name} is recording`, "Your video is being made right now."],
-    delivered: ["Your moment has arrived", "Watch it, then confirm that you're happy."],
-    completed: ["Moment delivered", "This one is wrapped. Rewatch it any time."],
-    declined: [`${name} couldn't take this one`, "The video won't be made."],
-    expired: ["This one ran out of time", "The video wasn't made before the deadline."],
+    delivered: ["Your video has arrived", "Watch it, then accept to complete or report a problem."],
+    completed: ["Order completed", "This one is wrapped. Rewatch it any time."],
+    declined: [`${name} rejected this request`, "No payment was charged. Try another creator any time."],
+    expired: ["This request ran out of time", "It expired before moving to the next step."],
     cancelled: ["Order cancelled", "Nothing more will happen on this order."],
-    refunded: ["Order refunded", "The money for this order was returned."],
-    disputed: ["HEYLO support is on it", "We're reviewing the problem you reported."],
+    refunded: ["Order refunded", "The money for this order was marked refunded."],
+    disputed: ["Reported to HEYLO", "Our admin team is reviewing your report and the delivered video."],
   }),
   creator: () => ({
-    pending_payment: ["Payment pending", "The fan hasn't finished paying yet."],
-    paid: ["New request, your move", "Accept or reject it."],
+    requested: ["New request, your move", "Review the details and accept or reject before payment."],
+    pending_payment: ["Accepted · awaiting payment", "The fan is depositing payment and uploading their proof."],
+    payment_under_review: ["Payment under admin review", "Admin is verifying the fan's payment screenshot."],
+    paid: ["Payment confirmed — record now", "Upload the finished video in Deliveries."],
     accepted: ["You're on!", "Record the video and upload it."],
     in_progress: ["Recording in progress", "Upload the video when it's ready."],
-    delivered: ["Video sent", "Waiting for the fan to confirm."],
-    completed: ["That's a wrap", "The fan's order is complete."],
-    declined: ["You passed on this one", "Nothing more to do."],
+    delivered: ["Video sent", "Waiting for the fan to accept or report."],
+    completed: ["That's a wrap", "The fan accepted the video."],
+    declined: ["You rejected this request", "Nothing more to do."],
     expired: ["Deadline missed", "This request expired."],
     cancelled: ["Cancelled", "Nothing to record."],
-    refunded: ["Refunded", "The fan got their money back."],
-    disputed: ["Under review", "HEYLO support is checking a reported problem."],
+    refunded: ["Refunded", "Admin decided to refund the customer."],
+    disputed: ["Reported by customer", "HEYLO admin is reviewing the dispute."],
   }),
   admin: (name) => ({
-    pending_payment: ["Awaiting payment", "Not yet sent to the creator."],
-    paid: [`Waiting on ${name}`, "Paid, not yet accepted."],
+    requested: [`Waiting on ${name}`, "Creator hasn't accepted or rejected the request yet."],
+    pending_payment: ["Waiting for customer payment", `${name} accepted. Customer needs to submit screenshot & Tx ID.`],
+    payment_under_review: ["Verify payment screenshot", "Review Transaction ID & screenshot, then approve or reject."],
+    paid: [`Paid · ${name} to record`, "Payment approved; waiting for video upload."],
     accepted: [`${name} accepted`, "Not recorded yet."],
     in_progress: [`${name} is recording`, "Video not uploaded yet."],
-    delivered: ["Delivered to the customer", "Waiting for confirmation."],
+    delivered: ["Delivered to customer", "Waiting for customer acceptance or report."],
     completed: ["Completed", "Closed successfully."],
-    declined: [`${name} rejected it`, "No video will be made."],
-    expired: ["Expired", "Deadline passed without delivery."],
+    declined: [`${name} rejected it`, "Creator declined before payment."],
+    expired: ["Expired", "Timed out before completion."],
     cancelled: ["Cancelled", "Closed before delivery."],
-    refunded: ["Refunded", "Money returned to the customer."],
-    disputed: ["Dispute open", "Needs a decision from HEYLO."],
+    refunded: ["Refunded", "Resolved in customer's favour / refunded."],
+    disputed: ["Dispute open", "Compare the brief & delivered video and decide who is in the right."],
   }),
 };
 
@@ -130,10 +138,10 @@ function reachedAt(events: TrackerEvent[], status: BookingStatus) {
 function stagesDone(order: TrackedOrder, events: TrackerEvent[]) {
   const open = DONE[order.status];
   if (open !== undefined) return open;
-  // Closed orders: work out how far they got before stopping.
   if (order.deliveredAt) return 4;
-  if (reachedAt(events, "accepted") || reachedAt(events, "in_progress")) return 2;
-  return order.paidAt ? 1 : 0;
+  if (order.paidAt) return 3;
+  if (reachedAt(events, "pending_payment") || reachedAt(events, "payment_under_review") || reachedAt(events, "accepted")) return 2;
+  return 1;
 }
 
 type Palette = { banner: string; fill: string; ring: string; text: string };
@@ -176,13 +184,16 @@ export function OrderTracker({
   const [headline, detail] = COPY[audience](creatorName)[order.status];
   const palette = paletteFor(order);
   const open = !stopped && done < 4;
-  const due = open && order.status !== "pending_payment" ? countdown : null;
+  const due =
+    open && !["requested", "pending_payment", "payment_under_review"].includes(order.status)
+      ? countdown
+      : null;
   const dueText = due && audience === "fan" ? (due.overdue ? due.text.replace("Overdue", "Running late") : due.text.replace("Due", "Expected")) : due?.text;
 
   const times = [
-    order.paidAt ?? order.createdAt,
-    reachedAt(events, "accepted"),
-    reachedAt(events, "in_progress"),
+    order.createdAt,
+    reachedAt(events, "pending_payment") ?? reachedAt(events, "accepted"),
+    order.paidAt,
     order.deliveredAt,
     order.completedAt,
   ];
@@ -339,13 +350,15 @@ const TONE = {
 };
 
 function describe(event: TrackerEvent, audience: Audience, name: string): ActivityLine {
-  if (event.type === "created") return { title: "Order created", icon: StickyNote, tone: TONE.muted };
+  if (event.type === "created") return { title: "Order request sent", icon: Send, tone: TONE.brand };
   if (event.type !== "status_changed" || !event.toStatus) return { title: event.note || event.type, icon: StickyNote, tone: TONE.muted };
 
   const who = audience === "creator" ? "You" : name;
   const lines: Record<BookingStatus, ActivityLine> = {
-    pending_payment: { title: "Waiting for payment", icon: Wallet, tone: TONE.muted },
-    paid: { title: `Payment received, request sent${audience === "creator" ? " to you" : ` to ${name}`}`, icon: Wallet, tone: TONE.brand },
+    requested: { title: `Request sent${audience === "creator" ? " to you" : ` to ${name}`}`, icon: Send, tone: TONE.brand },
+    pending_payment: { title: `${who} accepted — waiting for payment`, icon: ThumbsUp, tone: TONE.brand },
+    payment_under_review: { title: "Payment screenshot submitted — under review", icon: Hourglass, tone: TONE.amber },
+    paid: { title: `Payment approved, ready${audience === "creator" ? " for you to record" : ` for ${name}`}`, icon: Wallet, tone: TONE.green },
     accepted: { title: `${who} accepted the request`, icon: ThumbsUp, tone: TONE.brand },
     in_progress: { title: "Recording started", icon: Clapperboard, tone: TONE.amber },
     delivered: { title: "Video delivered", icon: Gift, tone: TONE.green },

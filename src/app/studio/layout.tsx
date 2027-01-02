@@ -9,9 +9,10 @@ import { Logo } from "@/components/shared/logo";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { focusRing } from "@/components/ui/button";
 import { StudioNav } from "@/features/studio/components/studio-nav";
+import { StudioNotifications } from "@/features/studio/components/studio-notifications";
 import { LiveUpdates } from "@/features/studio/components/live-updates";
 
-import { getNewRequestCount, requireTalent } from "@/features/studio/queries";
+import { getMyNotifications, getNewRequestCount, requireTalent } from "@/features/studio/queries";
 
 export const metadata: Metadata = {
   title: "Studio | HEYLO",
@@ -29,6 +30,9 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
             <span className="rounded-md border border-border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Studio</span>
           </div>
           <div className="flex items-center gap-1">
+            <Suspense fallback={null}>
+              <HeaderNotifications />
+            </Suspense>
             <Link
               href="/"
               className={`inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-sm text-muted transition hover:text-brand ${focusRing}`}
@@ -40,8 +44,8 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
         </Container>
       </header>
 
-      <Container className="grid flex-1 gap-6 py-6 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-10 lg:py-8">
-        <aside className="lg:sticky lg:top-[4.5rem] lg:self-start">
+      <Container className="grid flex-1 grid-cols-1 gap-6 py-6 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-10 lg:py-8">
+        <aside className="min-w-0 lg:sticky lg:top-[4.5rem] lg:self-start">
           <StudioNav
             requestsBadge={
               <Suspense fallback={null}>
@@ -99,4 +103,10 @@ async function RequestsBadge() {
       {count}
     </span>
   );
+}
+
+async function HeaderNotifications() {
+  const talent = await requireTalent();
+  const notifications = await getMyNotifications(talent.userId);
+  return <StudioNotifications notifications={notifications} />;
 }

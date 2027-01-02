@@ -7,7 +7,7 @@ export const BOOKING_STEPS = [
   { id: "details", label: "Details" },
   { id: "message", label: "Message" },
   { id: "delivery", label: "Delivery" },
-  { id: "payment", label: "Payment" },
+  { id: "payment", label: "Review & Send" },
 ] as const;
 
 export function StepProgress({

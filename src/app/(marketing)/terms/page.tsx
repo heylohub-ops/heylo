@@ -60,15 +60,15 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          {legalConfig.productName} is a platform that connects fans with actors, creators, singers, athletes, hosts and
-          other talent who record personalised video messages. We provide the marketplace, discovery, payment and
-          delivery tools, and customer support.
+          {legalConfig.productName} is a platform operated by {legalConfig.legalName} that connects fans with actors,
+          creators, singers, athletes, hosts and other verified talent who record personalised video messages. Customers
+          book and pay directly through {legalConfig.productName}, and we handle booking tracking, delivery
+          enforcement, customer support, cancellations, refunds and payment disputes.
         </p>
         <p>
-          The agreement for a personalised video is between you and the talent who accepts your request. Talent on the
-          platform are independent and are not our employees, agents or representatives. Unless we say otherwise in
-          writing, we are not the creator or performer of the video and we do not endorse any opinion a talent
-          expresses.
+          Talent on the platform are independent creators, not our employees, agents or representatives, and are paid
+          independently by {legalConfig.productName} after delivery. Unless we say otherwise in writing, we do not
+          endorse any opinion a talent expresses.
         </p>
         <p>
           We may review profiles and orders, remove content, or refuse or cancel a booking where we reasonably believe
@@ -83,14 +83,14 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          You can browse without an account, but you need one to place an order. When you book, you choose a talent,
-          provide the details for the message (such as the recipient&apos;s name, occasion and instructions) and pay the
-          price shown at checkout.
+          You can browse without an account, but you need one to send an order request. When you request a video, you
+          choose a talent and provide the details for the message (such as the recipient&apos;s name, occasion and
+          instructions). No payment is taken upfront.
         </p>
         <p>
-          Your request is an offer to buy a video. A contract is formed only when the talent accepts the request. If a
-          talent declines, cannot complete the order or does not respond within the period shown on the platform, we
-          will cancel it and return any amount you paid.
+          The talent reviews your request and accepts or rejects it based on availability. Only if the talent accepts
+          will you be asked to deposit the order total (video price plus HEYLO service fee) and submit your payment
+          proof for admin verification.
         </p>
         <ul>
           <li>Prices, delivery windows and any applicable taxes or fees are shown before you confirm payment.</li>
@@ -113,17 +113,16 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          You pay for each order directly through Safepay (supporting cards, Raast and mobile wallets). The price shown
-          at checkout includes the video price, the HEYLO service fee and the Safepay processing fee with the tax on
-          that fee. All amounts are shown before you confirm.
+          Once the talent accepts your request, you pay by depositing the order total into {legalConfig.productName}&apos;s
+          designated JazzCash, Easypaisa or Bank Card / bank transfer account shown on your order page, then submitting
+          your Transaction ID and payment screenshot.
         </p>
         <p>
-          Payments are processed by Safepay and its partner financial institutions. By paying, you authorise the charge
-          and agree to the payment provider&apos;s terms. We do not store full card numbers.
+          Our admin team verifies each payment submission before notifying the talent to begin recording. If a payment
+          proof cannot be verified or is invalid, we may ask you to resubmit valid proof or cancel the order.
         </p>
         <p>
-          An order will not move to the talent until Safepay confirms your payment. If a payment is reversed, blocked or
-          later found to be fraudulent, we may cancel affected orders and suspend the account.
+          All amounts are clearly shown before you submit your request. Do not pay any creator outside the platform.
         </p>
       </>
     ),
@@ -156,10 +155,10 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          You may cancel an order before the talent accepts it. After acceptance, cancellation, late delivery and
-          refunds are handled under our <Link href="/refunds">Refund Policy</Link>, which forms part of these Terms.
-          Eligible refunds are sent back through Safepay. Safepay does not return its processing fee or the tax on that
-          fee, so that amount is deducted from the refund. The HEYLO service fee is returned with the refund.
+          Once the talent delivers your video, you may accept the video to complete the order, or report a problem if
+          your requirements were not met. If you report an issue, our admin team reviews your instructions and the
+          delivered video and decides whether to uphold the report (issuing a refund) or mark the order complete.
+          See our <Link href="/refunds">Refund Policy</Link> for full details.
         </p>
         <p>
           Nothing in these Terms or the Refund Policy limits any rights you have under mandatory consumer protection

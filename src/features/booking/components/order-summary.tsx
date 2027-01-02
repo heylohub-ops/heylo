@@ -96,9 +96,6 @@ export function OrderSummary({
           {totals.discount > 0 && (
             <PriceRow label="Discount" value={`- ${formatPKR(totals.discount)}`} discount />
           )}
-          {totals.safepayFee > 0 && (
-            <PriceRow label="Safepay processing fee" value={formatPKR(totals.safepayFee)} muted />
-          )}
           <div className="flex items-center justify-between border-t border-border pt-3">
             <p className="text-sm font-bold text-fg">Total</p>
             <p className="text-xl font-extrabold tracking-tight text-fg tabular-nums">
@@ -106,7 +103,7 @@ export function OrderSummary({
             </p>
           </div>
           <p className="text-right text-[11px] text-muted">
-            Includes Safepay&apos;s fee and tax. If the order is cancelled, Safepay&apos;s fee and tax are not returned.
+            Pay only after the creator accepts your request.
           </p>
         </div>
       </div>
@@ -165,12 +162,6 @@ export function MobileOrderSummary({
           <div className="mt-1.5 flex items-center justify-between text-xs">
             <span className="text-muted">HEYLO service fee</span>
             <span className="font-semibold text-fg">{formatPKR(totals.fee)}</span>
-          </div>
-        )}
-        {totals.safepayFee > 0 && (
-          <div className="mt-1.5 flex items-center justify-between text-xs">
-            <span className="text-muted">Safepay processing fee</span>
-            <span className="font-semibold text-fg">{formatPKR(totals.safepayFee)}</span>
           </div>
         )}
         {totals.discount > 0 && (

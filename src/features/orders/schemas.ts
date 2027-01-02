@@ -21,3 +21,14 @@ export const orderHelpSchema = z.object({
   subject: z.string().trim().min(3, "Add a short subject").max(120, "Subject is too long"),
   body: z.string().trim().min(10, "Tell us a bit more (at least 10 characters)").max(2000, "Keep it under 2000 characters"),
 });
+
+export const submitPaymentProofSchema = z.object({
+  bookingId: z.string().uuid(),
+  method: z.enum(["jazzcash", "easypaisa", "card"]),
+  transactionId: z
+    .string()
+    .trim()
+    .min(3, "Enter a valid Transaction ID (at least 3 characters)")
+    .max(120, "Transaction ID is too long"),
+  proofPath: z.string().trim().min(5, "Upload a payment screenshot"),
+});

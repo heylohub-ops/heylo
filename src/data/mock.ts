@@ -121,6 +121,6 @@ export const occasions: Occasion[] = [
 export const howItWorks = [
   { step: "01", title: "Find their favorite", body: "Browse stars across acting, music, cricket, comedy and more." },
   { step: "02", title: "Make it personal", body: "Share the occasion, their name and the little details that matter." },
-  { step: "03", title: "Book securely", body: "Pay with JazzCash, easypaisa, Raast or bank transfer." },
+  { step: "03", title: "Book securely", body: "Once approved, pay with JazzCash, Easypaisa or Bank Card." },
   { step: "04", title: "Let the magic happen", body: "Receive a video made just for them. Keep it forever." },
 ] as const;

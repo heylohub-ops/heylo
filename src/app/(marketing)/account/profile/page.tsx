@@ -43,16 +43,16 @@ export default async function ProfilePage() {
 
   return (
     <>
-      <section className="relative isolate mb-7 overflow-hidden rounded-3xl bg-gradient-to-br from-sky-400 to-cyan-500 p-6 text-white shadow-lg sm:p-7">
+      <section className="relative isolate mb-7 overflow-hidden rounded-3xl bg-gradient-to-br from-sky-400 to-cyan-500 p-5 text-white shadow-lg sm:p-7">
         <UserRound className="pointer-events-none absolute -right-4 -top-4 -z-10 size-44 -rotate-12 text-white/15" />
-        <div className="flex flex-wrap items-center gap-5">
+        <div className="flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-5">
           {profile.avatarUrl ? (
-            <Image src={profile.avatarUrl} alt="" width={72} height={72} className="size-[72px] rounded-full object-cover ring-4 ring-white/30" />
+            <Image src={profile.avatarUrl} alt="" width={72} height={72} className="size-16 shrink-0 rounded-full object-cover ring-4 ring-white/30 sm:size-[72px]" />
           ) : (
-            <span className="grid size-[72px] place-items-center rounded-full bg-white/20 text-2xl font-semibold ring-4 ring-white/30">{initials}</span>
+            <span className="grid size-16 shrink-0 place-items-center rounded-full bg-white/20 text-xl font-semibold ring-4 ring-white/30 sm:size-[72px] sm:text-2xl">{initials}</span>
           )}
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-2xl font-semibold leading-tight tracking-tight">{name}</h1>
+          <div className="w-full min-w-0 sm:w-auto sm:flex-1">
+            <h1 className="truncate text-xl font-semibold leading-tight tracking-tight sm:text-2xl">{name}</h1>
             {profile.email && <p className="mt-0.5 truncate text-sm text-white/85">{profile.email}</p>}
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold", roleMeta.badge)}>
@@ -63,20 +63,20 @@ export default async function ProfilePage() {
             </div>
           </div>
           {profile.role === "talent" && (
-            <Link href="/studio" className={buttonClass("outline", "h-9 gap-1.5 border-white/30 bg-white/10 px-3 text-xs text-white hover:bg-white/20")}>
+            <Link href="/studio" className={buttonClass("outline", "h-9 w-full justify-center gap-1.5 border-white/30 bg-white/10 px-3 text-xs text-white hover:bg-white/20 sm:w-auto")}>
               <LayoutDashboard className="size-3.5" aria-hidden /> Open Studio
             </Link>
           )}
           {profile.role === "admin" && (
-            <Link href="/admin" className={buttonClass("outline", "h-9 gap-1.5 border-white/30 bg-white/10 px-3 text-xs text-white hover:bg-white/20")}>
+            <Link href="/admin" className={buttonClass("outline", "h-9 w-full justify-center gap-1.5 border-white/30 bg-white/10 px-3 text-xs text-white hover:bg-white/20 sm:w-auto")}>
               <ShieldCheck className="size-3.5" aria-hidden /> Open Admin
             </Link>
           )}
         </div>
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="grid content-start gap-6">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid min-w-0 content-start gap-6">
           <Panel title="Profile details" action={<UserRound className="size-4 text-muted" aria-hidden />}>
             <ProfileSettingsForm profile={profile} />
           </Panel>
@@ -89,7 +89,7 @@ export default async function ProfilePage() {
           </Panel>
         </div>
 
-        <aside className="grid content-start gap-6">
+        <aside className="grid min-w-0 content-start gap-6">
           <Panel title="Appearance" action={<Palette className="size-4 text-muted" aria-hidden />}>
             <div className="flex items-center justify-between gap-4">
               <div>

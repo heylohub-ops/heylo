@@ -6,7 +6,7 @@ import { DashboardNav, type DashboardNavLink } from "@/components/shared/dashboa
 const LINKS: readonly DashboardNavLink[] = [
   { href: "/account", label: "Overview", tone: "blue", icon: LayoutDashboard },
   { href: "/account/profile", label: "Profile", tone: "sky", icon: UserRound },
-  { href: "/account/orders", label: "Orders", tone: "amber", icon: Package },
+  { href: "/account/orders", label: "Requests & Orders", tone: "amber", icon: Package },
   { href: "/account/deliveries", label: "Deliveries", tone: "violet", icon: Film },
   { href: "/account/favourites", label: "Favourites", tone: "rose", icon: Heart },
   { href: "/account/support", label: "Support", tone: "violet", icon: LifeBuoy },

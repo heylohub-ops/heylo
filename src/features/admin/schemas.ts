@@ -29,6 +29,12 @@ export const bookingActionSchema = z.object({
   note: z.string().trim().max(500, "Keep note under 500 characters"),
 });
 
+export const reviewPaymentSchema = z.object({
+  bookingId: z.string().uuid(),
+  decision: z.enum(["approve", "reject"]),
+  reason: z.string().trim().max(500, "Keep reason under 500 characters"),
+});
+
 export const payoutActionSchema = z.object({
   payoutId: z.string().uuid(),
   action: z.enum(["processing", "paid", "failed", "cancelled"]),
@@ -75,21 +81,13 @@ export const platformSettingsSchema = z.object({
     .number({ error: "Enter a valid service fee %" })
     .min(0, "Minimum is 0%")
     .max(50, "Maximum is 50%"),
-  safepayFeePct: z.coerce
-    .number({ error: "Enter a valid Safepay fee %" })
-    .min(0, "Minimum is 0%")
-    .max(20, "Maximum is 20%"),
-  safepayFeeFixedPkr: z.coerce
-    .number({ error: "Enter an amount" })
-    .int("Use whole rupees")
-    .min(0, "Minimum is 0")
-    .max(1000, "Maximum is PKR 1,000"),
-  safepayFeeTaxPct: z.coerce
-    .number({ error: "Enter a valid tax %" })
-    .min(0, "Minimum is 0%")
-    .max(50, "Maximum is 50%"),
-});
-
-export const retryRefundSchema = z.object({
-  bookingId: z.string().uuid("Invalid booking"),
+  jazzcashAccountTitle: z.string().trim().max(120, "Keep under 120 characters"),
+  jazzcashAccountNumber: z.string().trim().max(60, "Keep under 60 characters"),
+  easypaisaAccountTitle: z.string().trim().max(120, "Keep under 120 characters"),
+  easypaisaAccountNumber: z.string().trim().max(60, "Keep under 60 characters"),
+  bankName: z.string().trim().max(120, "Keep under 120 characters"),
+  bankAccountTitle: z.string().trim().max(120, "Keep under 120 characters"),
+  bankAccountNumber: z.string().trim().max(60, "Keep under 60 characters"),
+  bankIban: z.string().trim().max(60, "Keep under 60 characters"),
+  manualPaymentNote: z.string().trim().max(500, "Keep under 500 characters"),
 });

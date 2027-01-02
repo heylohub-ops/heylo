@@ -39,7 +39,7 @@ export function ProfileSettingsForm({ profile }: { profile: AccountProfile }) {
               const f = e.target.files?.[0];
               setPreview(f ? URL.createObjectURL(f) : null);
             }}
-            className="mt-1.5 block w-full text-xs text-muted file:mr-3 file:rounded-md file:border file:border-border file:bg-surface-2 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-fg hover:file:border-brand"
+            className="mt-1.5 block w-full max-w-full min-w-0 text-xs text-muted file:mr-3 file:rounded-md file:border file:border-border file:bg-surface-2 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-fg hover:file:border-brand"
           />
           {errors.avatar ? (
             <p className="mt-1 text-xs text-red-500">{errors.avatar}</p>
@@ -82,7 +82,7 @@ export function ProfileSettingsForm({ profile }: { profile: AccountProfile }) {
       {state?.message && <FormAlert tone="success">{state.message}</FormAlert>}
 
       <div className="flex justify-end">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending} className="w-full sm:w-auto">
           {pending ? "Saving..." : "Save details"}
         </Button>
       </div>
@@ -119,7 +119,7 @@ export function PasswordSettingsForm() {
       {state?.message && <FormAlert tone="success">{state.message}</FormAlert>}
 
       <div className="flex justify-end">
-        <Button type="submit" variant="outline" disabled={pending}>
+        <Button type="submit" variant="outline" disabled={pending} className="w-full sm:w-auto">
           {pending ? "Updating..." : "Update password"}
         </Button>
       </div>
@@ -181,7 +181,7 @@ export function SupportTicketForm({ bookings }: { bookings: AccountBookingOption
       {state?.message && <FormAlert tone="success">{state.message}</FormAlert>}
 
       <div className="flex justify-end">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending} className="w-full sm:w-auto">
           {pending ? "Sending..." : "Send support request"}
         </Button>
       </div>

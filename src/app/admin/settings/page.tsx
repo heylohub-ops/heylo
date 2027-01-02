@@ -9,10 +9,10 @@ export default async function AdminSettingsPage() {
     <>
       <PageTitle
         title="Platform Settings"
-        subtitle="Configure commission, customer fees, Safepay charges and booking completion windows."
+        subtitle="Configure commission, customer service fees, receiving payment accounts and completion windows."
       />
 
-      <Panel title="Commission, fees & lifecycle">
+      <Panel title="Commission, payment accounts & lifecycle">
         <PlatformSettingsForm settings={settings} />
         {settings.updatedAt && (
           <p className="mt-4 text-xs text-muted">Last updated {formatDate(settings.updatedAt)}</p>

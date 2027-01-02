@@ -3,10 +3,11 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, BadgeCheck, Film, RefreshCw, Star } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Clock, Film, RefreshCw, Star, XCircle } from "lucide-react";
 import { Panel, formatDate } from "@/components/shared/dashboard-ui";
 import { OrderActivity, OrderTracker } from "@/components/shared/order-tracker";
 import { buttonClass } from "@/components/ui/button";
+import { getManualPaymentAccounts } from "@/features/booking/queries";
 import { BookingStatusBadge, dueLabel } from "@/features/studio/components/booking-ui";
 import {
   CancelOrderForm,
@@ -16,6 +17,7 @@ import {
   ReviewOrderForm,
 } from "@/features/orders/components/order-customer-controls";
 import { OrderDeliveryActions } from "@/features/orders/components/order-delivery-actions";
+import { OrderPaymentForm } from "@/features/orders/components/order-payment-form";
 import { getOrderDetail } from "@/features/orders/queries";
 import { formatPKR } from "@/lib/utils";
 
@@ -36,12 +38,15 @@ export default function OrderDetailPage({ params }: { params: OrderDetailParams 
 
 async function OrderDetailContent({ params }: { params: OrderDetailParams }) {
   const { id } = await params;
-  const order = await getOrderDetail(id);
+  const [order, accounts] = await Promise.all([getOrderDetail(id), getManualPaymentAccounts()]);
   if (!order) notFound();
 
   const canComplete = order.viewer.isCustomer && order.status === "delivered";
   const canDispute = order.viewer.isCustomer && order.status === "delivered";
-  const canCancel = order.viewer.isCustomer && (order.status === "pending_payment" || order.status === "paid");
+  const canCancel =
+    order.viewer.isCustomer &&
+    (order.status === "requested" || order.status === "pending_payment" || order.status === "paid");
+  const canPay = order.viewer.isCustomer && order.status === "pending_payment";
   const canReview = order.viewer.isCustomer && (order.status === "delivered" || order.status === "completed");
   const deadline = dueLabel(order.dueAt);
 
@@ -117,8 +122,76 @@ async function OrderDetailContent({ params }: { params: OrderDetailParams }) {
         note={order.declineReason ? `Note: ${order.declineReason}` : null}
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="grid content-start gap-6">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid min-w-0 content-start gap-6">
+          {order.status === "declined" && (
+            <Panel title="Order request rejected" action={<XCircle className="size-4 text-red-500" aria-hidden />}>
+              <p className="text-sm text-fg">
+                {order.talentName} couldn&apos;t take this request, so no payment was collected.
+              </p>
+              {order.declineReason && (
+                <p className="mt-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">
+                  Reason: {order.declineReason}
+                </p>
+              )}
+              <div className="mt-4">
+                <Link href="/browse" className={buttonClass("outline")}>
+                  Browse other creators
+                </Link>
+              </div>
+            </Panel>
+          )}
+
+          {canPay && (
+            <Panel title="Complete your payment">
+              <OrderPaymentForm
+                bookingId={order.id}
+                refCode={order.refCode}
+                totalPkr={order.totalPkr}
+                accounts={accounts}
+                previousRejection={order.paymentProof?.status === "failed" ? order.paymentProof.rejectionReason : null}
+              />
+            </Panel>
+          )}
+
+          {order.status === "payment_under_review" && (
+            <Panel title="Payment under review" action={<Clock className="size-4 text-sky-500" aria-hidden />}>
+              <p className="text-sm text-muted">
+                We received your payment screenshot and Transaction ID. Our admin team is verifying the transfer and
+                will notify you by email once approved.
+              </p>
+              {order.paymentProof && (
+                <div className="mt-4 grid gap-3 rounded-xl border border-border bg-surface-2/50 p-4 text-sm">
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <span className="text-xs text-muted">Method</span>
+                    <span className="font-semibold uppercase text-fg">
+                      {order.paymentProof.method === "card" ? "Bank Card / Bank Transfer" : order.paymentProof.method}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <span className="text-xs text-muted">Transaction ID</span>
+                    <span className="font-mono font-semibold text-fg">{order.paymentProof.transactionId}</span>
+                  </div>
+                  {order.paymentProof.proofUrl && (
+                    <a
+                      href={order.paymentProof.proofUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block overflow-hidden rounded-lg border border-border bg-surface"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={order.paymentProof.proofUrl}
+                        alt="Submitted payment screenshot"
+                        className="max-h-64 w-full object-contain"
+                      />
+                    </a>
+                  )}
+                </div>
+              )}
+            </Panel>
+          )}
+
           {order.hasDeliveryFile && (
             <Panel title="Your video" action={<Film className="size-4 text-brand" aria-hidden />}>
               {order.videoUrl ? (
@@ -195,7 +268,7 @@ async function OrderDetailContent({ params }: { params: OrderDetailParams }) {
           )}
         </div>
 
-        <aside className="grid content-start gap-6">
+        <aside className="grid min-w-0 content-start gap-6">
           <Panel title="Creator">
             <div className="flex items-center gap-3">
               <div className="relative size-12 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2">
@@ -235,7 +308,7 @@ async function OrderDetailContent({ params }: { params: OrderDetailParams }) {
               )}
               {order.safepayFeePkr > 0 && (
                 <div className="flex justify-between">
-                  <dt className="text-muted">Safepay fee and tax</dt>
+                  <dt className="text-muted">Processing fee</dt>
                   <dd className="tabular-nums text-fg">{formatPKR(order.safepayFeePkr)}</dd>
                 </div>
               )}

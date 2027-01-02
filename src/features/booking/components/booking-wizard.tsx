@@ -8,7 +8,6 @@ import { buttonClass } from "@/components/ui/button";
 import { legalConfig } from "@/config/legal";
 import type { TalentService } from "@/data/talent-profile";
 import type { BookingFees } from "../queries";
-import { formatPKR } from "@/lib/utils";
 import { checkCouponAction, placeOrderAction } from "../actions";
 import {
   calculateTotals,
@@ -72,7 +71,6 @@ export function BookingWizard({
   const [placing, startPlacing] = useTransition();
   const [submitError, setSubmitError] = useState("");
   const [order, setOrder] = useState<BookingOrder | null>(null);
-  const paymentCancelled = searchParams.get("payment") === "cancelled";
 
   const headingRef = useRef<HTMLDivElement>(null);
   const confirmationRef = useRef<HTMLDivElement>(null);
@@ -246,12 +244,7 @@ export function BookingWizard({
         if (result.fieldErrors && Object.keys(result.fieldErrors).length) {
           setErrors(result.fieldErrors);
         }
-        setSubmitError(result.error ?? "We couldn't place your order. Please try again.");
-        return;
-      }
-
-      if (!result.paid) {
-        window.location.assign(result.redirectUrl);
+        setSubmitError(result.error ?? "We couldn't send your request. Please try again.");
         return;
       }
 
@@ -290,18 +283,18 @@ export function BookingWizard({
     "Who's the video for?",
     `Instructions for ${talent.firstName}`,
     "When do you need it?",
-    "Review and pay",
+    "Review and send request",
   ];
   const subtitles = [
     `A few details so ${talent.firstName} can make it feel personal.`,
-    `Keep it short and specific. You can edit everything before paying.`,
+    `Keep it short and specific. You can edit everything before sending.`,
     `Pick a delivery date and where we should send the finished video.`,
-    `One last look. Payment is handled securely by Safepay.`,
+    `Check your details. You only pay after ${talent.firstName} accepts your request.`,
   ];
 
   return (
     <div id="booking-start">
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <div className="min-w-0">
           <MobileOrderSummary
             talent={talent}
@@ -359,8 +352,6 @@ export function BookingWizard({
                   onRemovePromo={removePromo}
                   promoError={promoError}
                   checkingPromo={checkingPromo}
-                  fees={fees}
-                  paymentCancelled={paymentCancelled}
                   onEditDelivery={() => goTo(2)}
                   firstName={talent.firstName}
                 />
@@ -406,12 +397,12 @@ export function BookingWizard({
                     {placing ? (
                       <>
                         <Loader2 className="size-4 animate-spin" aria-hidden />
-                        Opening secure payment…
+                        Sending request…
                       </>
                     ) : (
                       <>
                         <Lock className="size-4" aria-hidden />
-                        {totals.total > 0 ? `Pay ${formatPKR(totals.total)} on Safepay` : "Place free order"}
+                        Send order request
                       </>
                     )}
                   </button>
@@ -422,7 +413,9 @@ export function BookingWizard({
                   </p>
                 )}
                 <p className="text-[11px] text-muted sm:text-right">
-                  {step < 3 ? "No payment until the final step." : "You will finish payment on Safepay's secure page."}
+                  {step < 3
+                    ? "No payment required to submit a request."
+                    : `No payment is taken now. Pay only after ${talent.firstName} accepts.`}
                 </p>
               </div>
             </div>
@@ -434,7 +427,7 @@ export function BookingWizard({
           </p>
         </div>
 
-        <aside className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
+        <aside className="hidden min-w-0 lg:sticky lg:top-24 lg:block lg:self-start">
           <OrderSummary
             talent={talent}
             service={service}

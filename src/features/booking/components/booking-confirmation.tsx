@@ -11,7 +11,6 @@ import {
   Mail,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
   Star,
 } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
@@ -26,7 +25,6 @@ export function BookingConfirmation({
   order: BookingOrder;
   talent: BookingTalent;
 }) {
-  const awaitingPayment = order.status === "pending_payment";
   return (
     <div className="mx-auto max-w-2xl">
       <div className="rounded-3xl border border-border bg-surface p-6 text-center shadow-xl shadow-brand/5 sm:p-8">
@@ -34,15 +32,14 @@ export function BookingConfirmation({
           <CheckCircle2 className="size-9" aria-hidden />
         </span>
         <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-          {awaitingPayment ? "Order placed" : "Request sent"}
+          Request sent
         </p>
         <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-fg sm:text-3xl">
-          {awaitingPayment ? "Almost there." : `${talent.firstName} has your brief.`}
+          {talent.firstName} has your request.
         </h2>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
-          {awaitingPayment
-            ? `Your order is waiting for payment confirmation. Once it's confirmed, ${talent.firstName} gets your brief.`
-            : `${talent.firstName} will accept or decline soon. Track every step, and watch your video when it's ready, from your orders.`}
+          We emailed both you and {talent.firstName}. Once {talent.firstName} accepts, you&apos;ll get an email with
+          JazzCash, Easypaisa, and Bank Card deposit instructions so you can upload your payment screenshot.
         </p>
 
         <div className="mt-6 rounded-2xl border border-border bg-surface-2/50 p-4 text-left">
@@ -59,46 +56,43 @@ export function BookingConfirmation({
                 {order.serviceName} · for {order.recipientName}
               </p>
             </div>
-            <p className="shrink-0 text-sm font-extrabold text-fg tabular-nums">{formatPKR(order.total)}</p>
+            <p className="shrink-0 text-sm font-extrabold text-fg tabular-nums">
+              {order.total > 0 ? formatPKR(order.total) : "Free"}
+            </p>
           </div>
 
           <dl className="mt-4 grid gap-2 border-t border-border pt-4 text-xs sm:grid-cols-2">
             <div className="flex items-center gap-1.5">
               <CalendarDays className="size-3.5 text-brand" aria-hidden />
-              <dt className="text-muted">Deliver by</dt>
+              <dt className="text-muted">Needed by</dt>
               <dd className="ml-auto font-semibold text-fg">{formatISODate(order.deliveryDate)}</dd>
             </div>
             <div className="flex items-center gap-1.5">
-              <Sparkles className="size-3.5 text-brand" aria-hidden />
+              <Clock className="size-3.5 text-brand" aria-hidden />
               <dt className="text-muted">Occasion</dt>
               <dd className="ml-auto font-semibold text-fg">{order.occasion}</dd>
             </div>
           </dl>
 
           <p className="mt-4 flex items-center justify-between gap-2 rounded-lg bg-surface px-3 py-2 text-[11px]">
-            <span className="text-muted">Order reference</span>
+            <span className="text-muted">Request reference</span>
             <span className="font-bold tracking-wide text-fg">{order.code}</span>
           </p>
         </div>
 
         <ol className="mt-6 grid gap-3 text-left sm:grid-cols-3">
-          <TimelineStep
-            icon={Check}
-            title={awaitingPayment ? "Order placed" : "Brief sent"}
-            body="Done just now"
-            active
-          />
-          <TimelineStep icon={Clock} title="Recording" body={`${talent.firstName} gets to work`} />
-          <TimelineStep icon={Mail} title="Delivered" body={`By ${formatISODate(order.deliveryDate)}`} />
+          <TimelineStep icon={Check} title="Request sent" body="No payment taken yet" active />
+          <TimelineStep icon={Clock} title="Approval & payment" body={`${talent.firstName} accepts, then you pay`} />
+          <TimelineStep icon={Mail} title="Video delivered" body={`Expected by ${formatISODate(order.deliveryDate)}`} />
         </ol>
 
         <div className="mt-6 grid gap-2 sm:grid-cols-2">
           <Link href={`/account/orders/${order.id}`} className={buttonClass("primary", "w-full")}>
-            Track your order
+            View request status
             <ArrowRight className="size-4" aria-hidden />
           </Link>
           <Link href="/account/orders" className={buttonClass("outline", "w-full")}>
-            All my orders
+            All requests &amp; orders
           </Link>
         </div>
         <Link
@@ -111,9 +105,9 @@ export function BookingConfirmation({
 
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         {[
-          { icon: ShieldCheck, title: "Payment protected", body: "Funds release only after delivery." },
-          { icon: RefreshCw, title: "One free revision", body: "Ask for a tweak if it's not right." },
-          { icon: Star, title: "Real support", body: "Our team is here if anything goes wrong." },
+          { icon: ShieldCheck, title: "Pay after acceptance", body: "Never charged unless the creator says yes." },
+          { icon: RefreshCw, title: "Dispute protection", body: "Report if the video misses your requirements." },
+          { icon: Star, title: "Verified admins", body: "Every payment & dispute is reviewed by HEYLO." },
         ].map(({ icon: Icon, title, body }) => (
           <div key={title} className="rounded-2xl border border-border bg-surface p-4">
             <Icon className="size-4 text-brand" aria-hidden />
@@ -130,9 +124,9 @@ function TimelineStep({
   icon: Icon,
   title,
   body,
-  active,
+  active = false,
 }: {
-  icon: typeof Check;
+  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   title: string;
   body: string;
   active?: boolean;
@@ -140,18 +134,16 @@ function TimelineStep({
   return (
     <li className="flex items-start gap-2.5 rounded-xl border border-border bg-surface-2/40 p-3">
       <span
-        className={
-          active
-            ? "grid size-7 shrink-0 place-items-center rounded-full bg-brand text-white dark:text-slate-950"
-            : "grid size-7 shrink-0 place-items-center rounded-full bg-surface text-muted"
-        }
+        className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full ${
+          active ? "bg-brand text-white dark:text-slate-950" : "bg-surface text-muted"
+        }`}
       >
         <Icon className="size-3.5" aria-hidden />
       </span>
-      <span>
-        <span className="block text-xs font-bold text-fg">{title}</span>
-        <span className="mt-0.5 block text-[10px] text-muted">{body}</span>
-      </span>
+      <div className="min-w-0">
+        <p className="text-xs font-bold text-fg">{title}</p>
+        <p className="text-[11px] leading-snug text-muted">{body}</p>
+      </div>
     </li>
   );
 }

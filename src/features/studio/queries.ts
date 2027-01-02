@@ -197,8 +197,8 @@ export async function getStudioStats(talentId: string) {
 
   const dueBefore = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   const [newRequests, dueSoon, earnings, tipsCollectedPkr] = await Promise.all([
-    supabase.from("bookings").select("*", { count: "exact", head: true }).eq("talent_id", talentId).eq("status", "paid"),
-    supabase.from("bookings").select("*", { count: "exact", head: true }).eq("talent_id", talentId).in("status", ["accepted", "in_progress"]).lte("due_at", dueBefore),
+    supabase.from("bookings").select("*", { count: "exact", head: true }).eq("talent_id", talentId).eq("status", "requested"),
+    supabase.from("bookings").select("*", { count: "exact", head: true }).eq("talent_id", talentId).in("status", ["paid", "accepted", "in_progress"]).lte("due_at", dueBefore),
     supabase
       .from("ledger_entries")
       .select("amount_pkr")
@@ -219,12 +219,13 @@ export async function getStudioStats(talentId: string) {
 // ---------------------------------------------------------------------------
 
 export type BookingStatus =
-  | "pending_payment" | "paid" | "accepted" | "in_progress" | "delivered" | "completed"
-  | "declined" | "expired" | "cancelled" | "refunded" | "disputed";
+  | "requested" | "pending_payment" | "payment_under_review" | "paid" | "accepted" | "in_progress"
+  | "delivered" | "completed" | "declined" | "expired" | "cancelled" | "refunded" | "disputed";
 
 export const REQUEST_TABS = {
-  new: { label: "New", statuses: ["paid"] },
-  active: { label: "To deliver", statuses: ["accepted", "in_progress"] },
+  new: { label: "New requests", statuses: ["requested"] },
+  awaiting_payment: { label: "Awaiting payment", statuses: ["pending_payment", "payment_under_review"] },
+  active: { label: "To deliver", statuses: ["paid", "accepted", "in_progress"] },
   done: { label: "Delivered", statuses: ["delivered", "completed", "disputed"] },
   rejected: { label: "Rejected", statuses: ["declined"] },
   closed: { label: "Closed", statuses: ["expired", "cancelled", "refunded"] },
@@ -326,7 +327,7 @@ export async function getMyBookings(
   await connection();
   if (isPreviewTalentId(talentId)) return previewBookings().filter((b) => statuses.includes(b.status));
   const supabase = await createClient();
-  const open = statuses.some((s) => s === "paid" || s === "accepted" || s === "in_progress");
+  const open = statuses.some((s) => s === "requested" || s === "paid" || s === "accepted" || s === "in_progress");
   const { data, error } = await supabase
     .from("bookings")
     .select(
@@ -383,7 +384,7 @@ export async function getMyBookings(
 export async function getRequestCounts(talentId: string): Promise<Record<RequestTab, number>> {
   if (isPreviewTalentId(talentId)) {
     const all = previewBookings();
-    const counts = { new: 0, active: 0, done: 0, rejected: 0, closed: 0 } as Record<RequestTab, number>;
+    const counts = { new: 0, awaiting_payment: 0, active: 0, done: 0, rejected: 0, closed: 0 } as Record<RequestTab, number>;
     (Object.keys(REQUEST_TABS) as RequestTab[]).forEach((t) => { counts[t] = all.filter((b) => (REQUEST_TABS[t].statuses as readonly BookingStatus[]).includes(b.status)).length; });
     return counts;
   }
@@ -395,7 +396,7 @@ export async function getRequestCounts(talentId: string): Promise<Record<Request
       supabase.from("bookings").select("*", { count: "exact", head: true }).eq("talent_id", talentId).in("status", [...REQUEST_TABS[t].statuses]),
     ),
   );
-  const counts = { new: 0, active: 0, done: 0, rejected: 0, closed: 0 } as Record<RequestTab, number>;
+  const counts = { new: 0, awaiting_payment: 0, active: 0, done: 0, rejected: 0, closed: 0 } as Record<RequestTab, number>;
   results.forEach((r, i) => {
     if (r.error) console.error("getRequestCounts failed", r.error);
     counts[tabs[i]] = r.count ?? 0;
@@ -407,8 +408,52 @@ export async function getRequestCounts(talentId: string): Promise<Record<Request
 export async function getNewRequestCount(talentId: string): Promise<number> {
   if (isPreviewTalentId(talentId)) return 3;
   const supabase = await createClient();
-  const { count } = await supabase.from("bookings").select("*", { count: "exact", head: true }).eq("talent_id", talentId).eq("status", "paid");
+  const { count } = await supabase.from("bookings").select("*", { count: "exact", head: true }).eq("talent_id", talentId).eq("status", "requested");
   return count ?? 0;
+}
+
+export type StudioNotification = {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  href: string;
+  readAt: string | null;
+  createdAt: string;
+};
+
+/** Recent in-app notifications for the signed-in creator. */
+export async function getMyNotifications(userId: string): Promise<StudioNotification[]> {
+  await connection();
+  if (userId === previewTalent.userId) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("id, kind, title, body, href, read_at, created_at")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(15);
+  if (error) {
+    console.error("getMyNotifications failed", error);
+    return [];
+  }
+  return ((data ?? []) as {
+    id: string;
+    kind: string;
+    title: string;
+    body: string;
+    href: string;
+    read_at: string | null;
+    created_at: string;
+  }[]).map((n) => ({
+    id: n.id,
+    kind: n.kind,
+    title: n.title,
+    body: n.body,
+    href: n.href,
+    readAt: n.read_at,
+    createdAt: n.created_at,
+  }));
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -496,7 +541,7 @@ export async function getEarnings(talentId: string): Promise<EarningsData> {
   const [ledger, payouts, open, account, tipsCollectedPkr] = await Promise.all([
     supabase.from("ledger_entries").select("id, entry_type, amount_pkr, description, created_at").eq("talent_id", talentId).order("created_at", { ascending: false }).order("id", { ascending: false }),
     supabase.from("payouts").select("id, amount_pkr, status, method, destination, reference, created_at, paid_at").eq("talent_id", talentId).order("created_at", { ascending: false }).limit(50),
-    supabase.from("bookings").select("talent_earnings_pkr").eq("talent_id", talentId).in("status", ["accepted", "in_progress", "delivered", "disputed"]),
+    supabase.from("bookings").select("talent_earnings_pkr").eq("talent_id", talentId).in("status", ["paid", "accepted", "in_progress", "delivered", "disputed"]),
     supabase.from("payout_accounts").select("method, account_title, account_number, bank_name").eq("talent_id", talentId).maybeSingle(),
     getTipsCollectedPkr(talentId),
   ]);

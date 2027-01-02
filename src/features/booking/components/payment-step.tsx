@@ -1,10 +1,9 @@
 "use client";
 
-import { Check, Info, Loader2, Lock, Pencil, ShieldCheck, Tag, X } from "lucide-react";
+import { Check, Loader2, Lock, Pencil, ShieldCheck, Tag, X } from "lucide-react";
 import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field";
-import type { BookingFees } from "../queries";
 import { cn, formatPKR } from "@/lib/utils";
 import {
   formatISODate,
@@ -25,8 +24,6 @@ export function PaymentStep({
   onRemovePromo,
   promoError,
   checkingPromo,
-  fees,
-  paymentCancelled,
   onEditDelivery,
   firstName,
 }: {
@@ -41,8 +38,6 @@ export function PaymentStep({
   onRemovePromo: () => void;
   promoError: string;
   checkingPromo: boolean;
-  fees: BookingFees;
-  paymentCancelled: boolean;
   onEditDelivery: () => void;
   firstName: string;
 }) {
@@ -54,7 +49,7 @@ export function PaymentStep({
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Needed by</p>
             <p className="truncate text-xs font-semibold text-fg">
-              {formatISODate(draft.deliveryDate) || "Pick a date"} · updates in your HEYLO orders
+              {formatISODate(draft.deliveryDate) || "Pick a date"} · updates in your HEYLO requests
             </p>
           </div>
         </div>
@@ -68,9 +63,9 @@ export function PaymentStep({
         </button>
       </div>
 
-      <section aria-labelledby="pay-with-safepay">
-        <p id="pay-with-safepay" className="text-sm font-bold text-fg">
-          Pay securely with Safepay
+      <section aria-labelledby="request-pricing">
+        <p id="request-pricing" className="text-sm font-bold text-fg">
+          Total due once {firstName} accepts
         </p>
         <div className="mt-3 rounded-xl border border-brand/30 bg-brand-soft/20 p-4">
           <div className="flex items-center gap-3">
@@ -78,8 +73,10 @@ export function PaymentStep({
               <Lock className="size-5" aria-hidden />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Paying now</p>
-              <p className="text-lg font-extrabold tabular-nums text-fg">{formatPKR(totals.total)}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Pay later (on approval)</p>
+              <p className="text-lg font-extrabold tabular-nums text-fg">
+                {totals.total > 0 ? formatPKR(totals.total) : "Free"}
+              </p>
             </div>
           </div>
           <dl className="mt-3 space-y-1 border-t border-border pt-3 text-[11px]">
@@ -101,29 +98,17 @@ export function PaymentStep({
                 <dd className="font-semibold tabular-nums text-fg">{formatPKR(totals.fee)}</dd>
               </div>
             )}
-            {totals.safepayFee > 0 && (
-              <div className="flex justify-between">
-                <dt className="text-muted">Safepay fee and tax</dt>
-                <dd className="font-semibold tabular-nums text-fg">{formatPKR(totals.safepayFee)}</dd>
-              </div>
-            )}
             <div className="flex justify-between border-t border-border pt-2 font-bold">
-              <dt className="text-fg">Total charged on Safepay</dt>
-              <dd className="tabular-nums text-fg">{formatPKR(totals.total)}</dd>
+              <dt className="text-fg">Total due after acceptance</dt>
+              <dd className="tabular-nums text-fg">{totals.total > 0 ? formatPKR(totals.total) : "Free"}</dd>
             </div>
           </dl>
         </div>
 
-        {paymentCancelled && (
-          <p role="status" className="mt-2 text-xs text-amber-700 dark:text-amber-300">
-            Payment cancelled. Nothing was charged. You can try again whenever you&apos;re ready.
-          </p>
-        )}
-
         <p className="mt-2.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted">
           <Lock className="mt-0.5 size-3 shrink-0 text-brand" aria-hidden />
-          Safepay&apos;s secure page accepts cards, Raast and mobile wallets. HEYLO never sees your card details. The
-          Safepay fee and tax are not returned if you cancel. We return HEYLO&apos;s service fee as part of your refund.
+          No payment is charged now. Once {firstName} accepts your request, you&apos;ll get an email with JazzCash,
+          Easypaisa, and Bank Card deposit instructions so you can upload your payment screenshot and Transaction ID.
         </p>
       </section>
 
@@ -196,12 +181,13 @@ export function PaymentStep({
       <div className="rounded-xl border border-border bg-surface-2/50 p-4">
         <p className="flex items-center gap-1.5 text-xs font-semibold text-fg">
           <ShieldCheck className="size-4 text-brand" aria-hidden />
-          What happens after you pay
+          What happens next
         </p>
         <ol className="mt-2.5 space-y-1.5 text-[11px] leading-relaxed text-muted">
-          <li>1. Your brief goes straight to {firstName}. They accept within a few hours.</li>
-          <li>2. They record your video and send it by the date you chose.</li>
-          <li>3. You get a private link, plus one free revision if anything needs tweaking.</li>
+          <li>1. {firstName} receives your request and accepts or declines based on availability.</li>
+          <li>2. Once accepted, you pay via JazzCash, Easypaisa, or Bank Card and upload your Transaction ID &amp; screenshot.</li>
+          <li>3. After admin verifies your payment, {firstName} records &amp; delivers your video.</li>
+          <li>4. Accept the video to complete, or report an issue if your brief wasn&apos;t met.</li>
         </ol>
       </div>
 
@@ -228,7 +214,7 @@ export function PaymentStep({
             <Link href="/refunds" className="font-semibold text-brand underline underline-offset-2 hover:text-brand-strong">
               refund policy
             </Link>
-            , and I&apos;m happy for HEYLO to email me about this order.
+            , and I&apos;m happy for HEYLO to email me about this request.
           </p>
         </div>
         {errors.acceptTerms && (
@@ -237,22 +223,6 @@ export function PaymentStep({
           </p>
         )}
       </div>
-
-      {fees.testPayments && (
-        <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5">
-          <Info className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
-          <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
-            <span className="font-semibold">Test payments are on.</span> The order is confirmed at once and no card is
-            charged.
-          </p>
-        </div>
-      )}
-
-      <p className="text-center text-[11px] text-muted">
-        <span className="font-semibold text-fg">{formatPKR(totals.total)}</span> will be charged on Safepay
-        {totals.fee > 0 ? `, including a ${formatPKR(totals.fee)} HEYLO service fee` : ""}
-        {totals.safepayFee > 0 ? ` and ${formatPKR(totals.safepayFee)} Safepay fee and tax` : ""}.
-      </p>
     </div>
   );
 }

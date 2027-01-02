@@ -38,7 +38,7 @@ const FAQ = [
   },
   {
     q: "How long do fan orders and refunds take?",
-    a: "Creators set their delivery window (24h–96h, or 1hr for urgent requests). You pay directly through Safepay. If a creator declines, misses the window, or you cancel before acceptance, we refund what you paid minus Safepay's fee and tax back through Safepay. HEYLO's service fee is returned with the refund.",
+    a: "First send an order request (no payment upfront). Once the creator accepts, pay via JazzCash, Easypaisa, or Bank Card and upload your Transaction ID and screenshot for admin verification. Creators deliver within 24h–96h (or 1hr for urgent requests) after payment approval. If a creator fails to deliver or our admin upholds a delivery report, we refund the full amount you paid.",
   },
   {
     q: "When can creators withdraw earnings?",
@@ -119,8 +119,8 @@ async function HelpContent({ searchParams }: { searchParams: HelpSearchParams })
 
       <section className="py-8 sm:py-12">
         <Container>
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-            <div className="grid gap-6">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+            <div className="grid min-w-0 gap-6">
               <Panel
                 title="Contact HEYLO support"
                 action={<MessageSquareText className="size-4 text-brand" aria-hidden />}

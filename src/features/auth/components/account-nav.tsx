@@ -73,7 +73,7 @@ function accountLinks(user: CurrentUser): MenuLink[] {
   if (user.role === "talent") links.push({ href: "/studio", label: "Studio" });
   if (user.role === "admin") links.push({ href: "/admin", label: "Admin" });
   links.push(
-    { href: "/account/orders", label: "Orders" },
+    { href: "/account/orders", label: "Requests & Orders" },
     { href: "/account/deliveries", label: "Deliveries" },
     { href: "/account/favourites", label: "Favourites" },
   );

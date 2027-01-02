@@ -3,7 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { TALENTS_TAG } from "@/features/catalogue/queries";
 import { toFieldErrors, type FormState } from "@/features/auth/schemas";
-import { processBookingRefund } from "@/features/booking/checkout";
+import { notifyPaymentReviewResult } from "@/features/notifications/booking";
 import { adminRecommendationUpdateSchema } from "@/features/recommendations/schemas";
 import type { BookingStatus } from "@/features/studio/queries";
 import { createClient } from "@/lib/supabase/server";
@@ -15,7 +15,7 @@ import {
   decisionSchema,
   payoutActionSchema,
   platformSettingsSchema,
-  retryRefundSchema,
+  reviewPaymentSchema,
   ticketUpdateSchema,
 } from "./schemas";
 
@@ -162,20 +162,16 @@ export async function updateBookingStatus(_prev: FormState, formData: FormData):
     if (error) return { error: error.message };
     await logNoteIfAny();
   } else if (action === "cancel") {
-    if (!["pending_payment", "paid", "accepted", "in_progress"].includes(current)) {
+    if (!["requested", "pending_payment", "payment_under_review", "paid", "accepted", "in_progress"].includes(current)) {
       return { error: "This booking cannot be cancelled in its current state." };
     }
     const { error } = await supabase.from("bookings").update({ status: "cancelled" }).eq("id", bookingId);
     if (error) return { error: error.message };
     await logNoteIfAny();
-    const refund = await processBookingRefund(bookingId);
     revalidatePath("/admin", "layout");
     revalidatePath("/studio", "layout");
-    return {
-      message: refund.ok
-        ? `Booking ${booking.ref_code} cancelled. Safepay refund of PKR ${refund.amountPkr.toLocaleString("en-PK")} sent.`
-        : `Booking ${booking.ref_code} cancelled. ${refund.error === "No Safepay refund is queued for this booking." ? "No paid Safepay charge to refund." : `Refund needs a retry: ${refund.error}`}`,
-    };
+    revalidatePath("/account", "layout");
+    return { message: `Booking ${booking.ref_code} cancelled.` };
   } else if (action === "refund") {
     // Open paid/accepted/in_progress bookings must pass through cancelled -> refunded per booking_transitions.
     if (["paid", "accepted", "in_progress"].includes(current)) {
@@ -187,14 +183,12 @@ export async function updateBookingStatus(_prev: FormState, formData: FormData):
     const { error: refundErr } = await supabase.from("bookings").update({ status: "refunded" }).eq("id", bookingId);
     if (refundErr) return { error: refundErr.message };
 
-    // Safepay refunds are queued by the bookings_after_write trigger (paid amount minus
-    // Safepay's fee and tax). Only very old bookings with no charge row need a manual record.
-    const { count: chargeCount } = await supabase
+    const { count: refundCount } = await supabase
       .from("payments")
       .select("id", { count: "exact", head: true })
       .eq("booking_id", bookingId)
-      .eq("kind", "charge");
-    if (booking.total_pkr > 0 && !chargeCount) {
+      .eq("kind", "refund");
+    if (booking.total_pkr > 0 && !refundCount) {
       await supabase.from("payments").insert({
         booking_id: bookingId,
         kind: "refund",
@@ -206,32 +200,55 @@ export async function updateBookingStatus(_prev: FormState, formData: FormData):
       });
     }
     await logNoteIfAny();
-    const refund = await processBookingRefund(bookingId);
     revalidatePath("/admin", "layout");
     revalidatePath("/studio", "layout");
-    return {
-      message: refund.ok
-        ? `Booking ${booking.ref_code} refunded through Safepay (PKR ${refund.amountPkr.toLocaleString("en-PK")}).`
-        : `Booking ${booking.ref_code} updated. ${refund.error === "No Safepay refund is queued for this booking." ? "No paid Safepay charge to refund." : `Refund needs a retry: ${refund.error}`}`,
-    };
+    revalidatePath("/account", "layout");
+    return { message: `Booking ${booking.ref_code} marked refunded (PKR ${booking.total_pkr.toLocaleString("en-PK")}).` };
   }
 
   revalidatePath("/admin", "layout");
   revalidatePath("/studio", "layout");
+  revalidatePath("/account", "layout");
   return { message: `Booking ${booking.ref_code} updated.` };
 }
 
-/** Send (or retry) the Safepay refund queued for a closed booking. */
-export async function retryRefund(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin("/admin/payouts");
-  const parsed = retryRefundSchema.safeParse({ bookingId: text(formData, "bookingId") });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid booking." };
+/** Admin approves or rejects a customer's uploaded payment screenshot and transaction ID. */
+export async function reviewPaymentProof(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin("/admin/bookings");
 
-  const result = await processBookingRefund(parsed.data.bookingId);
-  revalidatePath("/admin/payouts");
-  revalidatePath("/admin/bookings");
-  if (!result.ok) return { error: result.error };
-  return { message: `Safepay refund of PKR ${result.amountPkr.toLocaleString("en-PK")} sent.` };
+  const parsed = reviewPaymentSchema.safeParse({
+    bookingId: text(formData, "bookingId"),
+    decision: text(formData, "decision"),
+    reason: text(formData, "reason"),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid payment review." };
+
+  const approve = parsed.data.decision === "approve";
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_review_payment", {
+    p_booking_id: parsed.data.bookingId,
+    p_approve: approve,
+    p_reason: parsed.data.reason || null,
+  });
+
+  if (error) {
+    console.error("reviewPaymentProof failed", error);
+    return { error: error.message || "Could not update payment status." };
+  }
+
+  await notifyPaymentReviewResult(parsed.data.bookingId, approve, parsed.data.reason || null);
+
+  revalidatePath("/admin", "layout");
+  revalidatePath("/studio", "layout");
+  revalidatePath("/studio/requests");
+  revalidatePath("/studio/deliveries");
+  revalidatePath("/account", "layout");
+  revalidatePath(`/account/orders/${parsed.data.bookingId}`);
+  return {
+    message: approve
+      ? "Payment approved! Customer and creator have been notified by email."
+      : "Payment proof rejected. The customer has been asked to resubmit.",
+  };
 }
 
 export async function processPayout(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -390,11 +407,16 @@ export async function updatePlatformSettings(_prev: FormState, formData: FormDat
     autoCompleteHours: text(formData, "autoCompleteHours"),
     disputeWindowHours: text(formData, "disputeWindowHours"),
     serviceFeePct: text(formData, "serviceFeePct"),
-    safepayFeePct: text(formData, "safepayFeePct"),
-    safepayFeeFixedPkr: text(formData, "safepayFeeFixedPkr"),
-    safepayFeeTaxPct: text(formData, "safepayFeeTaxPct"),
+    jazzcashAccountTitle: text(formData, "jazzcashAccountTitle"),
+    jazzcashAccountNumber: text(formData, "jazzcashAccountNumber"),
+    easypaisaAccountTitle: text(formData, "easypaisaAccountTitle"),
+    easypaisaAccountNumber: text(formData, "easypaisaAccountNumber"),
+    bankName: text(formData, "bankName"),
+    bankAccountTitle: text(formData, "bankAccountTitle"),
+    bankAccountNumber: text(formData, "bankAccountNumber"),
+    bankIban: text(formData, "bankIban"),
+    manualPaymentNote: text(formData, "manualPaymentNote"),
   };
-  const testPaymentsEnabled = formData.get("testPaymentsEnabled") === "on";
   const parsed = platformSettingsSchema.safeParse(values);
   if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values };
 
@@ -405,11 +427,20 @@ export async function updatePlatformSettings(_prev: FormState, formData: FormDat
       platform_fee_pct: parsed.data.platformFeePct,
       auto_complete_hours: parsed.data.autoCompleteHours,
       dispute_window_hours: parsed.data.disputeWindowHours,
-      test_payments_enabled: testPaymentsEnabled,
       service_fee_pct: parsed.data.serviceFeePct,
-      safepay_fee_pct: parsed.data.safepayFeePct,
-      safepay_fee_fixed_pkr: parsed.data.safepayFeeFixedPkr,
-      safepay_fee_tax_pct: parsed.data.safepayFeeTaxPct,
+      safepay_fee_pct: 0,
+      safepay_fee_fixed_pkr: 0,
+      safepay_fee_tax_pct: 0,
+      test_payments_enabled: false,
+      jazzcash_account_title: parsed.data.jazzcashAccountTitle,
+      jazzcash_account_number: parsed.data.jazzcashAccountNumber,
+      easypaisa_account_title: parsed.data.easypaisaAccountTitle,
+      easypaisa_account_number: parsed.data.easypaisaAccountNumber,
+      bank_name: parsed.data.bankName,
+      bank_account_title: parsed.data.bankAccountTitle,
+      bank_account_number: parsed.data.bankAccountNumber,
+      bank_iban: parsed.data.bankIban,
+      manual_payment_note: parsed.data.manualPaymentNote,
     },
     { onConflict: "id" },
   );
