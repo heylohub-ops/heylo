@@ -16,6 +16,14 @@ const themeScript = `
 export const metadata: Metadata = {
   title: `${siteConfig.name} | ${siteConfig.tagline}`,
   description: siteConfig.description,
+  icons: {
+    icon: [
+      { url: "/heylo-favicon-2027.ico", sizes: "48x48", type: "image/x-icon" },
+      { url: "/heylo-icon-2027.png", sizes: "192x192", type: "image/png" },
+    ],
+    shortcut: [{ url: "/heylo-favicon-2027.ico", type: "image/x-icon" }],
+    apple: [{ url: "/heylo-apple-icon-2027.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
